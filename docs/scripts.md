@@ -1,48 +1,36 @@
-# Scripts (pipeline order)
+# Scripts: inputs, outputs, special cases
 
-1. **`rumlogng-merge-adif.py`** — Normalizes RUMLogNG ADIF exports (which
-   lack a standard `<EOH>` header and may start mid-record) into standard
-   ADIF, merges multiple files, and can dedupe records.
-2. **`polo-merge-adif.py`** — Merges multiple PoLo ADIF exports into one
-   file; can extract the POTA park ref/name from each file's header comment
-   and stamp it into every record's `COMMENTS` (plural, as PoLo writes it)
-   or `QSLMSG`, with dedupe support.
-3. **`build_pota_ref_csv.py`** (+ `.orig` backup) — Scans ADIF files for
-   `STATION_CALLSIGN` (JARL area number) and `MY_POTA_REF` (park ref, e.g.
-   `JP-1181`) pairs and incrementally updates `POTA-REF.csv`. Looks up new
-   parks via the `api.pota.app/program/parks/JP` API and resolves
-   municipality / JCC/JCG/AJA numbers via GSI reverse-geocoding + Geolonia
-   address data + the JARL JCC/JCG/AJA list.
-4. **`polo-lotw-fill.py`** — Cross-references `MY_POTA_REF` against
-   `POTA-REF.csv` to fill in `MY_STATE`, `MY_CNTY`, and a JCC/JCG/AJA tag,
-   producing ADIF ready for LoTW/TQSL upload.
-5. **`split_adif_by_station_callsign.py`** — Splits a `polo-lotw-fill.py`
-   output ADIF into one file per `STATION_CALLSIGN` value (e.g. `JL1ICY/1`,
-   `JL1ICY/2`), named `YYYYMMDD-STATION_CALLSIGN_lotw.adif` (run date, `/`
-   replaced with `-`), so each portable-suffix station can be uploaded to
-   LoTW/TQSL separately.
-6. **`build_qsl_cards.py`** / **`polo_build_qsl_cards.py`** — Split a merged
-   ADIF into one ADIF + CSV per contacted station (dedupes portable
-   suffixes like `JQ1UCG/1` and DX-prefixed calls like `HL1/JK1MGC`),
-   producing `output/qsl_cards.csv` (one row per station) and
-   `output/detail/<CALL>.csv` (one row per QSO) for glabels mail merge.
-   The `polo_` variant consumes `polo-lotw-fill.py` output specifically.
-7. **`check_jarl_membership.py`** — Looks up callsigns on the JARL member
-   search site via Selenium (parallel headless Chrome) to find non-members
-   (QSL not forwardable); also absorbs `fetch_jarl_noqsl.py`'s job via `-f`.
-8. **`fetch_jarl_noqsl.py`** — Fetches JARL's official "no QSL wanted"
-   station list and formats it for `pivot_qso_for_glabels.py --exclude-file`.
-9. **`pivot_qso_for_glabels.py`** — Pivots one-row-per-QSO CSVs into wide
-   rows (N QSOs per label, default 5) for glabels mail-merge printing;
-   supports merging multiple input files/directories and excluding
-   callsigns via a list file.
-10. **`sort_pivot_list.py`** — Sorts the summary listing printed by
-    `pivot_qso_for_glabels.py -c` by label count / QSO count.
-11. **`find_non_ja_calls.py`** — Utility to find generated filenames whose
-    callsign doesn't match a JA amateur radio prefix pattern.
-12. **`extract_fd_6dn.py`** — One-off extraction of the 2026 Field Day and
-    6m & Down QSOs from an ADIF with one record per line. Writes
-    `filterd-FD.adif` and `filterd-6DN.adif` and adds fixed
-    `STATION_CALLSIGN`/`MY_STATE`/`MY_CNTY`/`JCCJCGAJA` tags. The periods and
-    tags are constants in the script; it takes the input file as its only
-    argument.
+- **`rumlogng-merge-adif.py`** — RUMLogNG exports lack `<EOH>` and may start
+  mid-record; writes standard ADIF, merges files, can dedupe.
+- **`polo-merge-adif.py`** — merges PoLo exports, can dedupe; can stamp the
+  park ref/name from each file's header comment into every record's
+  `COMMENTS` (plural, as PoLo writes it) or `QSLMSG`.
+- **`build_pota_ref_csv.py`** (+ `.orig` backup) — collects
+  `STATION_CALLSIGN` (JARL area) and `MY_POTA_REF` (`JP-1181`) pairs and
+  updates `POTA-REF.csv` incrementally. New parks come from
+  `api.pota.app/program/parks/JP`; municipality and JCC/JCG/AJA from GSI
+  reverse geocoding + Geolonia addresses + the JARL list.
+- **`polo-lotw-fill.py`** — looks up `MY_POTA_REF` in `POTA-REF.csv`, fills
+  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL.
+- **`split_adif_by_station_callsign.py`** — splits that output per
+  `STATION_CALLSIGN` (`JL1ICY/1`, `JL1ICY/2`) into
+  `YYYYMMDD-STATION_CALLSIGN_lotw.adif` (run date, `/` → `-`).
+- **`build_qsl_cards.py`**, **`polo_build_qsl_cards.py`** — one ADIF + CSV per
+  contacted station, treating `JQ1UCG/1` and `HL1/JK1MGC` as the base call.
+  Writes `output/qsl_cards.csv` (row per station) and
+  `output/detail/<CALL>.csv` (row per QSO). The `polo_` variant reads
+  `polo-lotw-fill.py` output.
+- **`check_jarl_membership.py`** — finds non-members on the JARL search site
+  (Selenium, parallel headless Chrome); `-f` also does the next script's job.
+- **`fetch_jarl_noqsl.py`** — JARL's "no QSL wanted" list, formatted for
+  `pivot_qso_for_glabels.py --exclude-file`.
+- **`pivot_qso_for_glabels.py`** — row-per-QSO CSVs → wide rows (default 5
+  QSOs per label); takes several files/directories and an exclude list.
+- **`sort_pivot_list.py`** — sorts the `pivot_qso_for_glabels.py -c` listing
+  by label or QSO count.
+- **`find_non_ja_calls.py`** — lists generated files whose callsign is not a
+  JA prefix.
+- **`extract_fd_6dn.py`** — one-off, 2026 Field Day and 6m & Down. Needs one
+  record per line; takes only the input file. Writes `filterd-FD.adif` and
+  `filterd-6DN.adif` with fixed `STATION_CALLSIGN`/`MY_STATE`/`MY_CNTY`/
+  `JCCJCGAJA` tags; periods and tags are constants in the script.
