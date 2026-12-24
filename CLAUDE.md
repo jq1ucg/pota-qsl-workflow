@@ -2,12 +2,14 @@
 
 Personal CLI tooling for JA POTA activations: ADIF logs (PoLo / RUMLogNG /
 Smart HAMLOG) → QSL label CSVs (glabels) and LoTW uploads. Independent,
-single-file Python 3 argparse scripts; no packaging, no tests.
+single-file Python 3 scripts; no packaging, no tests.
 
 ## Rules
 - Comments, CLI help and user-facing docs are in Japanese.
-- Any behavior/option change: bump the script's `VERSION` and update the
-  `変更履歴:` and `オプション:` sections of its module docstring.
+- Any behavior/option change: bump the script's version constant and update the
+  changelog and options in its module docstring. Existing scripts keep their
+  own names (`VERSION`/`__version__`, `変更履歴:`/`CHANGELOG:`); new ones use
+  argparse, `VERSION` from `1.0.0`, `変更履歴:` and `オプション:`.
 - `smarthamlog_lotw_upload.py` imports functions from `polo-lotw-fill.py`
   (same folder); check both when editing the latter.
 - User-supplied JCC/JCG values in `POTA-REF.csv` override geocoded ones.
