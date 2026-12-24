@@ -24,6 +24,18 @@ scripts, no build. Comments, help text and user docs are in Japanese.
 
 Put new details there, not here; this file is loaded in every session.
 
+Skills are listed by name only to save tokens (`skillOverrides` in
+`.claude/settings.json`); load one by name when the task matches it.
+
+## Regression tests
+`python3 -m unittest discover tests` — offline, standard library only, seconds.
+- Run it before every commit that touches a script; do not commit on failure.
+- Behavior change or bug fix: add or update a test first and see it fail. A new
+  script needs a test, or the suite fails.
+- Expected failures are known issues; when one is fixed, drop the decorator.
+- Made-up callsigns and parks only. A change that needs TQSL, Chrome or the
+  network is not covered: say so.
+
 ## Conventions
 - When behavior or options change, bump the script's version and add a
   changelog entry in its docstring; keep `docs/scripts.md` in step, and for
