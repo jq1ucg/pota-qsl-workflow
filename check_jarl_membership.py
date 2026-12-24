@@ -95,9 +95,20 @@ CHANGELOG:
           をセットにした軽量な内部リトライ(最大6回・0.3秒間隔)を追加した。
           実機検証: 20件検索で修正前は4件失敗(全てStaleElementReference)、
           修正後は20件全て成功(0件失敗)を確認済み。
+    1.2.2 (2026-12-24)
+        - 【重要・不具合修正】前の局の検索結果を、次の局の結果として記録することが
+          ある不具合を修正。検索ボタンを押した直後は前回の結果要素がまだ残っており、
+          それを読んでいた。前回の要素が消えるのを待ってから読むようにした。
+        - 【重要・不具合修正】再試行で成功した局のSTATUSがERRORのまま残り、転送不可局
+          でも除外リストに入らない不具合を修正。
+        - 検索に失敗した時はページを開き直す(遅れて届いた結果を次の局に付けない)。
+        - ワーカーが異常終了した場合、その担当分が結果CSVから消える不具合を修正
+          (ERRORとして出力する)。chromedriverの通信タイムアウトでは終了しない。
+        - HL1/JK1MGC のような海外運用は、HL1ではなくJK1MGCで検索する。
+        上の2件により、1.2.1以前の結果には誤りが含まれうるため再検索を推奨。
 """
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 
 import argparse
 import csv
@@ -226,6 +237,18 @@ def run_fetch_noqsl(args) -> None:
 # --- fetch_jarl_noqsl.py 由来ここまで ---
 
 
+# 「本来のコールサインらしい形式」判定用(pivot_qso_for_glabels.py と同じ)
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
+
+
+def normalize_call(call: str) -> str:
+    """JG2HPG/2 → JG2HPG、HL1/JK1MGC → JK1MGC(pivot_qso_for_glabels.py と同じ規則)"""
+    parts = call.strip().upper().split("/")
+    if len(parts) > 1 and GENERIC_CALL_RE.match(parts[1]) and not GENERIC_CALL_RE.match(parts[0]):
+        return parts[1]
+    return parts[0].strip()
+
+
 def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     text = path.read_text(encoding="utf-8-sig")
 
@@ -238,13 +261,13 @@ def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     else:
         calls = [line.strip() for line in text.splitlines()]
 
-    # 空行除去、ポータブルサフィックス除去(先頭の本来コールサイン部分のみ使用)、重複除去(順序維持)
+    # 空行除去、ポータブル表記の除去(本来のコールサイン部分のみ使用)、重複除去(順序維持)
     seen = set()
     result = []
     for c in calls:
         if not c:
             continue
-        base = c.split("/")[0].strip().upper()
+        base = normalize_call(c)
         if base and base not in seen:
             seen.add(base)
             result.append(base)
@@ -297,8 +320,15 @@ def search_one(driver: "webdriver.Chrome", call: str) -> str:
     input_el.clear()
     input_el.send_keys(call)
 
+    # 前回の検索結果の要素。クリック後もしばらく残るため、消える(差し替わる)まで待つ。
+    # 待たないと、前の局の結果を今回の局の結果として読んでしまう
+    previous = driver.find_elements(By.ID, RESULT_ELEMENT_ID)
+
     search_btn = driver.find_element(By.ID, SEARCH_BUTTON_ID)
     search_btn.click()
+
+    if previous:
+        wait.until(EC.staleness_of(previous[0]))
 
     last_exc: Exception | None = None
     for _ in range(6):
@@ -339,9 +369,15 @@ def worker(worker_id: int, calls: list[str], headless: bool, chromedriver_path: 
             for attempt in range(1, retries + 2):
                 try:
                     text = search_one(driver, call)
+                    status = "OK"
                     break
-                except (TimeoutException, WebDriverException) as e:
+                except Exception as e:  # chromedriverとの通信タイムアウト(urllib3)も含む
                     status = f"ERROR({e.__class__.__name__})"
+                    try:
+                        # 遅れて届いた結果を次の検索で読まないよう、ページを開き直す
+                        driver.get(JARL_URL)
+                    except Exception:
+                        pass
                     if attempt <= retries:
                         print(f"  [worker{worker_id}] {call} 失敗(試行{attempt}): "
                               f"{e.__class__.__name__} -> {1.0 * attempt:.0f}秒後に再試行", file=sys.stderr)
@@ -533,6 +569,8 @@ def main():
                 all_results.extend(res)
             except Exception as e:
                 print(f"エラー: ワーカー{worker_id + 1}が異常終了しました: {e}", file=sys.stderr)
+                all_results.extend((call, "", f"ERROR(Worker:{e.__class__.__name__})")
+                                   for call in chunks[worker_id])
 
     # 元の入力順に並べ直す
     order = {call: idx for idx, call in enumerate(calls)}

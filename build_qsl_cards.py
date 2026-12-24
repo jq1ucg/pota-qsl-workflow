@@ -28,6 +28,9 @@ QSLカード印刷用スクリプト
   python3 build_qsl_cards.py 入力.adif --csv       # CSV(サマリ+明細)のみ作成
 
 CHANGELOG:
+    1.02 (2026-12-24) 海外プレフィックス付き型で、本来のコールサインが7K〜7N/8J〜8N
+         などの局(HL1/7K4XYZ等)を"HL1"としてまとめていた不具合を修正。
+         出力先のdetail/に今回の入力に無い局のCSVが残っている場合に警告する。
     1.01 (2026-08-16) ADIFフィールド値の切り出しを文字数ベースから
          バイト数(UTF-8)ベースに修正。日本語などマルチバイト文字を
          含むフィールド(例: COMMENT)があると、文字数ベースのスライスでは
@@ -39,7 +42,7 @@ CHANGELOG:
          (pivot_qso_for_glabels.py の normalize_call() と同じロジック)。
 """
 
-__version__ = "1.01"
+__version__ = "1.02"
 
 import argparse
 import csv
@@ -102,11 +105,12 @@ def parse_fields(record):
     return fields
 
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K/8Jなど数字を含む2文字)
+# + 数字1桁 + 英字1〜4文字
 # (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
 #  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
 #  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
 
 
 def base_call(call):
@@ -282,6 +286,13 @@ def main():
                             f.get("rst_rcvd", ""),
                             pota_comment(f),
                         ])
+
+        stale = sorted(n for n in os.listdir(detail_dir)
+                       if n.endswith(".csv") and n[:-len(".csv")] not in groups)
+        if stale:
+            log_csv("-" * 60)
+            log_csv(f"[warn] {detail_dir}/ に今回の入力に無い局のCSVが{len(stale)}件残っています"
+                    f"(前回の出力の可能性。このまま印刷データにすると混ざります): {', '.join(stale)}")
 
         log_csv("-" * 60)
         log_csv(f"サマリCSV作成: {csv_path}")

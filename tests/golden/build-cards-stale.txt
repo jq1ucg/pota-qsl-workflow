@@ -1,0 +1,111 @@
+$ build_qsl_cards.py polo1.adi --csv
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+総QSO数: 2
+局数(uniq): 2
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          1件  #POTA番号なし：20260801
+JK1QRC          1件  #POTA番号なし：20260801
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (2ファイル)
+サマリ出力: output/CSV-Summary-{NOW}.txt
+
+$ build_qsl_cards.py lotw.adif --csv
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+総QSO数: 7
+局数(uniq): 5
+出力先: {DIR}/output
+------------------------------------------------------------
+JA0QRF          1件
+JA1QRA          1件
+JA7QRG          1件
+JE2QRB          1件
+JF3QRD          3件
+------------------------------------------------------------
+[warn] output/detail/ に今回の入力に無い局のCSVが1件残っています(前回の出力の可能性。このまま印刷データにすると混ざります): JK1QRC.csv
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (5ファイル)
+サマリ出力: output/CSV-Summary-{NOW}.txt
+
+$ polo_build_qsl_cards.py polo2.adi --csv
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+総QSO数: 6
+局数(uniq): 4
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          1件
+JE2QRB          2件  #POTA番号なし：20260802/20260802
+JF3QRD          2件  #POTA番号なし：20260802
+W1QRE           1件  #POTA番号なし：20260802
+------------------------------------------------------------
+[warn] output/detail/ に今回の入力に無い局のCSVが3件残っています(前回の出力の可能性。このまま印刷データにすると混ざります): JA0QRF.csv, JA7QRG.csv, JK1QRC.csv
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (4ファイル)
+サマリ出力: output/CSV-Summary-{NOW}.txt
+
+=== output/CSV-Summary-{NOW}.txt
+バージョン: {VERSION}
+総QSO数: 6
+局数(uniq): 4
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          1件
+JE2QRB          2件  #POTA番号なし：20260802/20260802
+JF3QRD          2件  #POTA番号なし：20260802
+W1QRE           1件  #POTA番号なし：20260802
+------------------------------------------------------------
+[warn] output/detail/ に今回の入力に無い局のCSVが3件残っています(前回の出力の可能性。このまま印刷データにすると混ざります): JA0QRF.csv, JA7QRG.csv, JK1QRC.csv
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (4ファイル)
+
+=== output/detail/JA0QRF.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JA0QRF,20260801,0700,20m,SSB,59,59,\r
+
+=== output/detail/JA1QRA.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JA1QRA/1,20260802,020000,20m,SSB,59,59,My POTA Act Ref# POTA JP-0209 (JP-GM)\r
+
+=== output/detail/JA7QRG.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JA7QRG,20260801,0600,20m,SSB,59,59,\r
+
+=== output/detail/JE2QRB.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JE2QRB,20260802,020100,20m,SSB,59,59,\r
+JE2QRB,20260802,020100,20m,SSB,59,59,\r
+
+=== output/detail/JF3QRD.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JF3QRD,20260802,020200,20m,SSB,59,59,\r
+JF3QRD,20260802,020300,20m,SSB,59,59,\r
+
+=== output/detail/JK1QRC.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+HL1/JK1QRC,20260801,010100,20m,SSB,59,59,MY POTA ACT REF# JP-1181\r
+
+=== output/detail/W1QRE.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+W1QRE,20260802,020400,20m,SSB,59,59,\r
+
+=== output/qsl_cards.csv
+CALL,QSO_COUNT,FIRST_DATE,LAST_DATE,BANDS,MODES,RST,NAME,QTH,GRIDSQUARE,QSO_DETAIL,QSO_COMMENT\r
+JA1QRA,1,20260802,20260802,20m,SSB,59,,,,2026-08-02 02:00 20m SSB 59/59,My POTA Act Ref# POTA JP-0209 (JP-GM)\r
+JE2QRB,2,20260802,20260802,20m,SSB,59,,,,"2026-08-02 02:01 20m SSB 59/59
+2026-08-02 02:01 20m SSB 59/59","
+"\r
+JF3QRD,2,20260802,20260802,20m,SSB,59,,,,"2026-08-02 02:02 20m SSB 59/59
+2026-08-02 02:03 20m SSB 59/59","
+"\r
+W1QRE,1,20260802,20260802,20m,SSB,59,,,,2026-08-02 02:04 20m SSB 59/59,\r
+

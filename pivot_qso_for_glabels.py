@@ -33,6 +33,10 @@ glabelsの差し込み印刷(Merge)で1ラベルに複数QSOを印刷するた�
 1つにまとめられる。
 
 CHANGELOG:
+    1.23 (2026-12-24) 海外プレフィックス付き型で、本来のコールサインが7K〜7N/8J〜8N
+         などの局(HL1/7K4XYZ等)を"HL1"としてまとめていた不具合を修正。
+         小文字のコールサインを大文字の同じ局とまとめるようにした。
+         空のCSVを渡すとTypeErrorで落ちる不具合を修正。
     1.22 (2026-08-17) -cn/--column-names オプションを追加。出力(横持ち)のカラム名・
          順序をカンマ区切り文字列で指定できるようにした(番号はプログラム側で自動付与)。
          指定時、入力CSVの必須列チェックも-cnで指定した列名に従う(未指定時は従来通り
@@ -62,7 +66,7 @@ CHANGELOG:
          - -o/--output にディレクトリを指定した場合のエラーチェック
 """
 
-__version__ = "1.22"
+__version__ = "1.23"
 
 import argparse
 import csv
@@ -92,11 +96,12 @@ def parse_column_names(spec: str) -> list[str]:
         sys.exit(f"エラー: -cn/--column-namesに重複した列名があります: {dupes}")
     return names
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K/8Jなど数字を含む2文字)
+# + 数字1桁 + 英字1〜4文字
 # (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
 #  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
 #  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
 
 
 def format_date(value: str) -> str:
@@ -136,7 +141,7 @@ def collect_csv_paths(inputs: list[Path], recursive: bool) -> list[Path]:
 def load_rows(input_path: Path, required_fields: list[str]) -> list[dict]:
     with input_path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        missing = [c for c in required_fields if c not in reader.fieldnames]
+        missing = [c for c in required_fields if c not in (reader.fieldnames or [])]
         if missing:
             sys.exit(f"エラー: 入力CSVに必要な列がありません({input_path}): {missing}\n"
                       f"検出された列: {reader.fieldnames}")
@@ -164,7 +169,7 @@ def normalize_call(call: str) -> str:
     どちらが一致するかで行う。'/'を含まない場合はそのまま返す。
     表示用の元の値(row中のCALL列そのもの)は変更しない。
     """
-    call = call.strip()
+    call = call.strip().upper()
     parts = call.split("/")
     if len(parts) == 1:
         return parts[0]

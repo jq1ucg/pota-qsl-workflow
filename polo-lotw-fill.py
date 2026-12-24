@@ -46,6 +46,9 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.2.1  POTA-REF.csvのJCC/JCG/AJA列が空欄の公園で、MY_STATEに空文字、
+         MY_CNTYに","だけを書き込んでいた不具合を修正(付与せず警告する)。
+         レコードが無い入力に<eor>だけを出力していた不具合を修正。
   1.2.0  --jarl-field(default: jccjcgaja)タグが無い場合に、POTA-REF.csvの
          JCC/JCG/AJA列の値をそのまま付与する処理を追加。--overwrite指定時は
          既存タグも上書き対象に含める。該当行にJCC/JCG/AJA情報が無い場合は
@@ -62,7 +65,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -81,7 +84,7 @@ def load_potatable(path):
     with open(path, newline='', encoding='utf-8-sig') as f:
         reader = csv.DictReader(f)
         required = ['JARLエリア番号', '公園REF番号', 'JP都道府県名', '都道府県名+市区/郡名', 'JCC/JCG/AJA']
-        missing = [c for c in required if c not in reader.fieldnames]
+        missing = [c for c in required if c not in (reader.fieldnames or [])]
         if missing:
             sys.exit(f"エラー: POTA-REF.csvに列がありません: {missing}\n実際の列名: {reader.fieldnames}")
         for row in reader:
@@ -298,6 +301,13 @@ def main():
         entry = select_ref_entry(park, candidates, comment, choices, qso_label, warnings)
 
         digits = digits_only(entry["jarl"])
+        if not digits:
+            stats["jarl_missing"] += 1
+            warnings.append(
+                f"[warn] {qso_label}: POTA-REF.csvにJCC/JCG/AJA情報が無いため"
+                f"MY_STATE/MY_CNTY/{args.jarl_field}タグを付与できません")
+            out_records.append(record)
+            continue
         my_state = digits[:2]
         my_cnty = f"{my_state},{digits}"
 
@@ -318,12 +328,7 @@ def main():
             stats["cnty_added"] += 1
 
         has_jarl = bool(jarl_tag_re.search(new_record))
-        if not entry["jarl"]:
-            stats["jarl_missing"] += 1
-            warnings.append(
-                f"[warn] {qso_label}: POTA-REF.csvにJCC/JCG/AJA情報が無いため"
-                f"{args.jarl_field}タグを付与できません")
-        elif has_jarl and not args.overwrite:
+        if has_jarl and not args.overwrite:
             pass
         else:
             new_record = replace_or_append_field(new_record, args.jarl_field, entry["jarl"], jarl_tag_re)
@@ -331,7 +336,7 @@ def main():
 
         out_records.append(new_record)
 
-    body_out = "<eor>".join(out_records) + "<eor>" + footer
+    body_out = "".join(r + "<eor>" for r in out_records) + footer
     result = header + body_out
 
     for w in warnings:

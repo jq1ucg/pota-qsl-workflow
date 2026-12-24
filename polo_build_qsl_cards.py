@@ -65,6 +65,9 @@ build_qsl_cards.py との違い:
   QSO_COMMENT,JCCJCGAJA (pivot_qso_for_glabels.pyのデフォルト列順と同一)。
 
 CHANGELOG:
+    1.3.2 (2026-12-24) 海外プレフィックス付き型で、本来のコールサインが7K〜7N/8J〜8N
+         などの局(HL1/7K4XYZ等)を"HL1"としてまとめていた不具合を修正。
+         出力先のdetail/に今回の入力に無い局のCSVが残っている場合に警告する。
     1.3.1 (2026-08-17) -L/--excerpt-commentの抜粋結果で、末尾が" !"のように
          "!"の直前に空白がある場合はそれを詰めるよう修正
          (例: "TNX QSO es POTA JP-1805 ACT !" -> "TNX QSO es POTA JP-1805 ACT!")。
@@ -94,15 +97,15 @@ CHANGELOG:
          にのみ対応。それ以外のロジックは変更なし。
 """
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 
 import argparse
 import csv
+import http.client
 import json
 import os
 import re
 import sys
-import urllib.error
 import urllib.request
 from collections import defaultdict
 from datetime import datetime
@@ -185,7 +188,7 @@ def fetch_jp_parks_from_api(quiet=False):
     try:
         with urllib.request.urlopen(POTA_JP_PARKS_API_URL, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, json.JSONDecodeError) as e:
+    except (OSError, http.client.HTTPException, ValueError) as e:
         print(f"[error] pota.app API取得失敗: {e}", file=sys.stderr)
         return None
 
@@ -336,11 +339,12 @@ def parse_fields(record):
     return fields
 
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K/8Jなど数字を含む2文字)
+# + 数字1桁 + 英字1〜4文字
 # (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
 #  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
 #  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
 
 
 def base_call(call):
@@ -566,6 +570,13 @@ def main():
             log_csv("-" * 60)
             for w in station_callsign_warnings:
                 log_csv(f"[warn] {w}")
+
+        stale = sorted(n for n in os.listdir(detail_dir)
+                       if n.endswith(".csv") and n[:-len(".csv")] not in groups)
+        if stale:
+            log_csv("-" * 60)
+            log_csv(f"[warn] {detail_dir}/ に今回の入力に無い局のCSVが{len(stale)}件残っています"
+                    f"(前回の出力の可能性。このまま印刷データにすると混ざります): {', '.join(stale)}")
 
         log_csv("-" * 60)
         log_csv(f"サマリCSV作成: {csv_path}")

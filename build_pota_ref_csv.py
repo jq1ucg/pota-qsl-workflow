@@ -78,6 +78,23 @@ jarl_area_pota_mapping.csv(JARLエリア番号↔都道府県↔POTA県コード
     --version                バージョン番号を表示して終了
 
 変更履歴:
+    1.8.1 (2026-12-24) 【重要・不具合修正】
+                        - 町村名の末尾一致で別の町村を選び、JCG番号や郡名を誤る不具合を修正
+                          (番号: 石川県能登町、福井県越前町、岐阜県白川村。
+                          郡名のみ: 北海道清水町)。
+                        - 市名の「郡」までで切れる不具合を修正(郡山市→「郡」など、
+                          郡山市・郡上市・蒲郡市・大和郡山市・小郡市。番号は正しかった)。
+                        - 郡の無い東京都の島の町村に、支庁のJCG番号が付かない不具合を修正。
+                        - APIの一時的な失敗が「該当なし」として--muni-cacheに残り、以後
+                          問い合わせなくなる不具合を修正。1.8.0以前のキャッシュは、
+                          上記の誤りを含みうるため自動で再取得する。
+                        - 通信が途中で切れると全体が異常終了する不具合を修正。
+                        - --dry-runでも-uがADIFを書き換える不具合を修正。
+                        - -uの.bakが元ファイルと同じ内容にならない(改行、UTF-8以外の
+                          文字が変わる)不具合を修正。更新後のファイルも、追加した
+                          タグ以外は1バイトも変えない。
+                        既存のPOTA-REF.csvの行は更新されないため、上記の町村・市・島の
+                        公園がある場合は-nで作り直すこと。
     1.0.0 (2026-08-16) 初版
     1.1.0 (2026-08-16) -n/--new(既存出力ファイルを無視して新規作成)、
                         -a/--append(既存出力ファイルへの差分追記、デフォルト動作の明示指定)
@@ -119,16 +136,16 @@ jarl_area_pota_mapping.csv(JARLエリア番号↔都道府県↔POTA県コード
 import argparse
 import concurrent.futures
 import csv
+import http.client
 import json
 import os
 import re
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "1.8.0"
+__version__ = "1.8.1"
 
 DEFAULT_JOBS = 10
 POTA_JP_PARKS_API_URL = "https://api.pota.app/program/parks/JP"
@@ -140,6 +157,9 @@ GEOLONIA_JA_URL = "https://geolonia.github.io/japanese-addresses/api/ja.json"
 JARL_JCC_URL = "https://www.jarl.org/Japanese/A_Shiryo/A-2_jcc-jcg/jcc-list.txt"
 JARL_JCG_URL = "https://www.jarl.org/Japanese/A_Shiryo/A-2_jcc-jcg/jcg-list.txt"
 JARL_AJA_URL = "https://www.jarl.org/Japanese/A_Shiryo/A-2_jcc-jcg/ku-list.txt"
+# 通信の失敗として扱う例外(接続断や不正な応答を含む)
+FETCH_ERRORS = (OSError, http.client.HTTPException, ValueError)
+MUNI_CACHE_REV = 2  # --muni-cacheの各項目に付ける番号。変換方法を直したら上げる
 GSI_REQUEST_INTERVAL_SEC = 0.5  # GSI APIへの負荷軽減用のウェイト(ワーカースレッドごと)
 
 CSV_HEADER = ["JARLエリア番号", "公園REF番号", "JP都道府県名", "都道府県名+市区/郡名", "JCC/JCG/AJA"]
@@ -236,7 +256,7 @@ def load_muni_master(verbose=False):
     try:
         with urllib.request.urlopen(GSI_MUNI_MASTER_URL, timeout=15) as resp:
             text = resp.read().decode("utf-8")
-    except urllib.error.URLError as e:
+    except FETCH_ERRORS as e:
         if verbose:
             print(f"[warn] muni.js取得失敗: {e}", file=sys.stderr)
         return {}
@@ -255,7 +275,7 @@ def load_geolonia_pref_cities(verbose=False):
     try:
         with urllib.request.urlopen(GEOLONIA_JA_URL, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, json.JSONDecodeError) as e:
+    except FETCH_ERRORS as e:
         if verbose:
             print(f"[warn] Geolonia住所データ取得失敗: {e}", file=sys.stderr)
         return {}
@@ -265,7 +285,9 @@ def load_geolonia_pref_cities(verbose=False):
     return data
 
 
-GUN_PREFIX_RE = re.compile(r"^(.*?郡)")  # 非貪欲(「上郡町」のように町名自体に郡を含む例への対策)
+# 「〇〇郡△△町」の郡名部分。非貪欲(「上郡町」のように町名自体に郡を含む例への対策)。
+# 町・村で終わるものに限る(「郡山市」「蒲郡市」などの市名を郡として切らない)
+GUN_PREFIX_RE = re.compile(r"^(.+?郡)(?=.+[町村]$)")
 
 
 def build_muni_award_unit_map(muni_master, geolonia_pref_cities, jarl_master, verbose=False):
@@ -284,6 +306,13 @@ def build_muni_award_unit_map(muni_master, geolonia_pref_cities, jarl_master, ve
         if full_name is None:
             for c in candidates:
                 if _norm_kana(c) == _norm_kana(short_name):
+                    full_name = c
+                    break
+        if full_name is None:
+            # 「郡名+町村名」の完全一致を優先する(「能登町」で「鹿島郡中能登町」を選ばない)
+            for c in candidates:
+                gun = GUN_PREFIX_RE.match(c)
+                if gun and _norm_kana(c[gun.end():]) == _norm_kana(short_name):
                     full_name = c
                     break
         if full_name is None:
@@ -309,7 +338,8 @@ def build_muni_award_unit_map(muni_master, geolonia_pref_cities, jarl_master, ve
                 jarl_master, pref, full_name, gun_base=gun_base, town_short=short_name)
         else:
             award_map[muni_cd] = pref + full_name
-            jarl_award_map[muni_cd] = lookup_jarl_award(jarl_master, pref, full_name)
+            jarl_award_map[muni_cd] = lookup_jarl_award(
+                jarl_master, pref, full_name, town_short=short_name)
 
     if verbose:
         jarl_hit = sum(1 for v in jarl_award_map.values() if v)
@@ -335,7 +365,7 @@ def _fetch_cp932(url, verbose=False, label=""):
         with urllib.request.urlopen(url, timeout=15) as resp:
             data = resp.read()
         return data.decode("cp932", errors="replace")
-    except urllib.error.URLError as e:
+    except FETCH_ERRORS as e:
         if verbose:
             print(f"[warn] {label}取得失敗: {e}", file=sys.stderr)
         return None
@@ -407,7 +437,7 @@ def load_jarl_award_master(verbose=False):
         for child in g["children"]:
             jcg_children[(area2, _norm_kana(child))] = g["code"]
         base = _JCG_BASE_RE.match(g["kanji"]).group(1)
-        jcg_base_lists.setdefault((area2, base), []).append(g["code"])
+        jcg_base_lists.setdefault((area2, _norm_kana(base)), []).append(g["code"])
     result["jcg_children"] = jcg_children
     result["jcg_base"] = {k: v[0] for k, v in jcg_base_lists.items() if len(v) == 1}
 
@@ -468,7 +498,7 @@ def query_gsi_muni_cd(lat, lon, verbose=False):
     try:
         with urllib.request.urlopen(url, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+    except FETCH_ERRORS as e:
         if verbose:
             print(f"[warn] GSI API問い合わせ失敗 lat={lat} lon={lon}: {e}", file=sys.stderr)
         return None
@@ -484,15 +514,18 @@ def resolve_all_municipalities(sorted_refs, park_info, cache, award_map, jarl_aw
     """キャッシュにない公園REFについて、GSI逆ジオコーディングAPIを並列(jobs並列)で問い合わせ、
     結果({"muni":都道府県+市区/郡名, "jarl":JCC/JCG/AJA番号})をcacheに書き込む。
     lat/lonが無い、またはpark_infoに無いものは cache[ref] = {"muni": None, "jarl": None} とする。
-    旧バージョンのキャッシュ(文字列やjarlキー欠落)は不完全とみなし再取得する。"""
+    旧バージョンのキャッシュと、番号まで特定できていない項目は再取得する。
+    取得に失敗した場合は、キャッシュ済みの値を消さずに残す。"""
     to_query = []
     for ref in sorted_refs:
         entry = cache.get(ref)
-        if isinstance(entry, dict) and "muni" in entry and "jarl" in entry:
+        if (isinstance(entry, dict) and entry.get("rev") == MUNI_CACHE_REV
+                and entry.get("muni") and entry.get("jarl")):
             continue
+        if not isinstance(entry, dict):
+            cache[ref] = {"muni": None, "jarl": None}
         info = park_info.get(ref)
         if info is None or not info["lat"] or not info["lon"]:
-            cache[ref] = {"muni": None, "jarl": None}
             continue
         to_query.append((ref, info["lat"], info["lon"]))
 
@@ -521,7 +554,8 @@ def resolve_all_municipalities(sorted_refs, park_info, cache, award_map, jarl_aw
         futures = {executor.submit(worker, item): item[0] for item in to_query}
         for future in concurrent.futures.as_completed(futures):
             ref, lat, lon, muni_cd, muni, jarl = future.result()
-            cache[ref] = {"muni": muni, "jarl": jarl}
+            if muni and (jarl or not cache[ref].get("jarl")):
+                cache[ref] = {"muni": muni, "jarl": jarl, "rev": MUNI_CACHE_REV}
             done += 1
             if not quiet:
                 print(f"[progress] {done}/{total} {ref}: lat={lat} lon={lon} "
@@ -565,12 +599,14 @@ def resolve_input_files(file_paths, warnings):
 
 
 def update_input_files_station_callsign(file_paths, station_callsign_base, park_info,
-                                         code_to_area_pref, quiet=False):
+                                         code_to_area_pref, quiet=False, dry_run=False):
     """-u/--update-station-callsign: -i/--input で指定されたADIFファイルのうち、
     STATION_CALLSIGNタグが無くMY_POTA_REFタグがあるレコードへ、
     station_callsign_base + '/' + エリア番号 のSTATION_CALLSIGNタグを実際に書き込み、
     ファイルを更新する(上書き前に元ファイルを <path>.bak としてバックアップする)。
     ヘッダー部・<EOR>区切り以外の元テキストは一切変更しない(該当レコードへのタグ追記のみ)。
+    UTF-8以外の文字や改行コードも保つため、バイト列のまま読み書きする。
+    dry_run=Trueなら、バックアップも更新も行わず件数の表示のみ行う。
     戻り値: 実際にタグを追加したレコードの総数。"""
     warnings = []
     updated_total = 0
@@ -579,11 +615,13 @@ def update_input_files_station_callsign(file_paths, station_callsign_base, park_
             warnings.append(f"{path}: ファイルが存在しないためスキップ")
             continue
         try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                text = f.read()
+            with open(path, "rb") as f:
+                raw = f.read()
         except OSError as e:
             warnings.append(f"{path}: 読み込み失敗 ({e})")
             continue
+
+        text = raw.decode("utf-8", errors="surrogateescape")
 
         # <EOH>より前(ヘッダー部)は変更しない。<EOR>もデリミタとして温存し、
         # それ以外のレコード内テキストは元のまま(追加分のみ末尾に付与)にする。
@@ -642,22 +680,26 @@ def update_input_files_station_callsign(file_paths, station_callsign_base, park_
             content = content.rstrip(" ")
             segments[idx] = f"{content} {tag} {trailing_nl}"
             updated_here += 1
-            warnings.append(f"{path} レコード{idx // 2}: STATION_CALLSIGNタグ {value} を追加しました")
+            warnings.append(f"{path} レコード{idx // 2}: STATION_CALLSIGNタグ {value} を"
+                            f"{'追加します(--dry-runのため未実施)' if dry_run else '追加しました'}")
 
         if updated_here == 0:
+            continue
+        if dry_run:
+            updated_total += updated_here
             continue
 
         backup_path = path + ".bak"
         try:
-            with open(backup_path, "w", encoding="utf-8") as bf:
-                bf.write(text)
+            with open(backup_path, "wb") as bf:
+                bf.write(raw)
         except OSError as e:
             warnings.append(f"{path}: バックアップ作成失敗のため書き込みを中止しました ({e})")
             continue
 
         new_text = header_full + "".join(segments)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new_text)
+        with open(path, "wb") as f:
+            f.write(new_text.encode("utf-8", errors="surrogateescape"))
         updated_total += updated_here
         if not quiet:
             print(f"[info] {path}: STATION_CALLSIGNタグを{updated_here}件追加して更新しました"
@@ -835,7 +877,7 @@ def fetch_jp_parks_from_api(quiet=False):
     try:
         with urllib.request.urlopen(POTA_JP_PARKS_API_URL, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, json.JSONDecodeError) as e:
+    except FETCH_ERRORS as e:
         print(f"[error] pota.app API取得失敗: {e}", file=sys.stderr)
         return None
 
@@ -1092,7 +1134,8 @@ def main():
     # 実際にSTATION_CALLSIGNタグを書き込む(要-s+-i、事前にparser.errorで検証済み)
     if args.update_station_callsign:
         update_input_files_station_callsign(
-            args.input, args.station_callsign, park_info, code_to_area_pref, quiet=quiet)
+            args.input, args.station_callsign, park_info, code_to_area_pref, quiet=quiet,
+            dry_run=args.dry_run)
 
     # 2. 既存CSVとの差分判定(-n/--new指定時は既存ファイルの内容を無視する)
     if args.new:

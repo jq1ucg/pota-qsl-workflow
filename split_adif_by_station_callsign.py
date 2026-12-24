@@ -26,6 +26,9 @@ STATION_CALLSIGNタグが無い(または空の)レコードは警告を表示�
     --version             バージョン番号を表示して終了
 
 変更履歴:
+    1.0.1  STATION_CALLSIGNの大文字小文字だけが違うレコードを同じ局として扱う。
+           (macOSなど大文字小文字を区別しない環境では、後のファイルが前の
+           ファイルを上書きし、QSOが失われていた)
     1.0.0  初版。STATION_CALLSIGNタグの値ごとにADIFを分割し、
            YYYYMMDD-STATION_CALLSIGN_lotw.adif として出力。
 """
@@ -36,7 +39,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -134,7 +137,7 @@ def main():
 
         for rec in records:
             fields = record_fields(rec)
-            station = fields.get("STATION_CALLSIGN", "").strip()
+            station = fields.get("STATION_CALLSIGN", "").strip().upper()
             if not station:
                 skipped_no_station += 1
                 print(f"[warn] STATION_CALLSIGNタグが無いレコードをスキップします "

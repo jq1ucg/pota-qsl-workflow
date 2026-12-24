@@ -28,22 +28,28 @@ create-input / split の仕様を検査する。期待結果を --update で更�
 終了コード: 0=全て合格 / 1=不合格あり
 
 変更履歴:
+    1.1.0  俯瞰レビューで見つかった不具合の再発を検査するケースを追加。
+           ADIFの前書きが<EOH>で終わることも検査する。
     1.0.0  初版。
 """
 
 import argparse
+import contextlib
 import difflib
 import importlib.util
+import io
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 TESTS = Path(__file__).resolve().parent
 REPO = TESTS.parent
@@ -60,6 +66,7 @@ FILL = "polo-lotw-fill.py"
 REFCSV = "build_pota_ref_csv.py"
 PIVOT = "pivot_qso_for_glabels.py"
 FD = "extract_fd_6dn.py"
+JARL = "check_jarl_membership.py"
 OFFLINE = ["--parks-json", "parks.json", "--no-muni"]
 
 # ケース名 -> 順に実行するコマンド。"> ファイル名" で終わると標準出力を保存する。
@@ -69,6 +76,7 @@ CASES = {
     "create-input-force-dedupe": [
         [CREATE, "pota_app.adif", "--force", "--dedupe", "-o", "out.adif"]],
     "create-input-multibyte": [[CREATE, "cqrlog_multibyte.adif", "-o", "out.adif"]],
+    "create-input-bad-length": [[CREATE, "bad_length.adif", "-o", "out.adif"]],
     "create-input-stdout": [[CREATE, "cqrlog.adif"]],
     "create-input-missing-file": [[CREATE, "nothing.adif"]],
     "create-input-to-cards": [
@@ -76,8 +84,10 @@ CASES = {
     "build-cards-csv-only": [[BUILD, "polo1.adi", "--csv", "-o", "cards"]],
     "split": [[SPLIT, "lotw.adif"]],
     "split-dedupe": [[SPLIT, "lotw.adif", "--dedupe", "-o", "lotw"]],
+    "split-station-case": [[SPLIT, "station_case.adif"]],
     "split-no-station": [[SPLIT, "fd.adif"]],
     "rumlog-merge": [[RUMLOG, "rumlog.adi", "--dedupe"]],
+    "rumlog-merge-junk": [[RUMLOG, "bad_length.adif"]],
     "rumlog-merge-tags": [
         [RUMLOG, "rumlog.adi", "-s", "JS1QSL/1", "-sc", "10,AJA100108", "-o", "keep.adi"],
         [RUMLOG, "rumlog.adi", "-s", "JS1QSL/1", "-sc", "10,AJA100108", "-f", "-o", "force.adi"]],
@@ -85,6 +95,14 @@ CASES = {
         [POLO_MERGE, "polo1.adi", "polo2.adi", "-a", "-c", "ありがとう", "--dedupe"],
         [POLO_MERGE, "polo1.adi", "-a", "-qma", "-o", "qma.adi"],
         [POLO_MERGE, "polo1.adi", "-a", "-qmr", "-o", "qmr.adi"]],
+    "polo-merge-bad-length": [[POLO_MERGE, "bad_length.adif", "-a"]],
+    "polo-merge-rerun": [
+        [POLO_MERGE, "polo1.adi", "-o", "merged.adi"],
+        [POLO_MERGE, "merged.adi", "polo1.adi", "-o", "merged.adi"],
+        [POLO_MERGE, "nothing.adi", "-o", "merged.adi"]],
+    "lotw-fill-no-jcc": [
+        [REFCSV, "-i", "polo1.adi", "-o", "blank.csv", *OFFLINE],
+        [FILL, "polo1.adi", "-p", "blank.csv", "-o", "out.adi"]],
     "lotw-fill": [
         [FILL, "polo2.adi", "-p", "POTA-REF.csv", "-c", "JP-0209:2", "-o", "choice.adi"],
         [FILL, "polo2.adi", "-p", "POTA-REF.csv", "--overwrite", "-o", "overwrite.adi"],
@@ -104,6 +122,10 @@ CASES = {
     "pivot-columns": [
         [BUILD, "polo2.adi", "--csv"],
         [PIVOT, "output/detail/JF3QRD.csv", "-cn", "CALL,BAND"]],
+    "pivot-calls": [[PIVOT, "calls.csv", "--per-label", "2"], [PIVOT, "empty.csv"]],
+    "build-cards-stale": [
+        [BUILD, "polo1.adi", "--csv"], [BUILD, "lotw.adif", "--csv"],
+        [POLO_BUILD, "polo2.adi", "--csv"]],
     "ref-csv": [
         [REFCSV, "-i", "polo1.adi", "-o", "new.csv", *OFFLINE],
         [REFCSV, "-i", "polo2.adi", "-s", "JS1QSL", "-o", "new.csv", *OFFLINE],
@@ -112,7 +134,7 @@ CASES = {
         [REFCSV, "-f", *OFFLINE]],
     "jarl-noqsl": [
         ["fetch_jarl_noqsl.py", "--url", "file://{DIR}/noqsl.html"],
-        ["check_jarl_membership.py", "-f", "--url", "file://{DIR}/noqsl.html", "-o", "a.txt",
+        [JARL, "-f", "--url", "file://{DIR}/noqsl.html", "-o", "a.txt",
          "--merge-into", "b.txt"]],
     "find-non-ja-selftest": [["find_non_ja_calls.py", "--test"]],
     "extract-fd-6dn": [[FD, "fd.adif"]],
@@ -216,8 +238,11 @@ def adif_fields(record):
 
 
 def check_lengths(label, text):
-    return [f"{label}: 宣言長が値と合わない {e}"
-            for r in adif_records(text) for e in adif_fields(r)[2]]
+    errors = [f"{label}: 宣言長が値と合わない {e}"
+              for r in adif_records(text) for e in adif_fields(r)[2]]
+    if not text.lstrip().startswith("<") and not EOH_RE.search(text):
+        errors.append(f"{label}: 前書きがあるのに <EOH> が無い")
+    return errors
 
 
 def check_create_input(inputs, output):
@@ -237,7 +262,8 @@ def check_create_input(inputs, output):
         if n := output.upper().count(noise):
             errors.append(f"除去対象 {noise} が{n}個残っている")
     for i, (a, b) in enumerate(zip(src, dst), 1):
-        before, after = adif_fields(a)[0], adif_fields(b)[0]
+        before, _, broken = adif_fields(a)
+        after = adif_fields(b)[0]
         order = adif_fields(b)[1]
         lead = [t for t in ("QSO_DATE", "TIME_ON", "CALL") if t in after]
         if order[:len(lead)] != lead:
@@ -247,7 +273,9 @@ def check_create_input(inputs, output):
         if after.get("MY_POTA_REF") != want:
             errors.append(f"レコード{i}: MY_POTA_REF が自局の公園と違う")
         dropped = ("ADIF_VER", "PROGRAMID", "PROGRAMVERSION", "CREATED_TIMESTAMP",
-                   "APP_CQRLOG_PROFILE", "MY_POTA_REF")
+                   "APP_CQRLOG_PROFILE", "MY_POTA_REF",
+                   # 入力の宣言長が誤っているフィールドは、補正されるため比べない
+                   *(e[1:].split(":")[0].upper() for e in broken))
         if ({k: v for k, v in before.items() if k not in dropped}
                 != {k: v for k, v in after.items() if k not in dropped}):
             errors.append(f"レコード{i}: 他のフィールドの値が変わった")
@@ -264,7 +292,7 @@ def check_split(inputs, outputs):
         errors.append(f"件数が違う: STATION_CALLSIGNあり{want} 出力合計{got}")
     for name, text in outputs.items():
         rows = [adif_fields(r)[0] for r in adif_records(text)]
-        calls = {f.get("STATION_CALLSIGN", "").strip() for f in rows}
+        calls = {f.get("STATION_CALLSIGN", "").strip().upper() for f in rows}
         m = re.fullmatch(r"\d{8}-(.+)_lotw\.adif", Path(name).name)
         if not m or calls != {m.group(1).replace("-", "/")}:
             errors.append(f"{Path(name).name}: ファイル名とSTATION_CALLSIGNが合わない")
@@ -275,9 +303,8 @@ def check_split(inputs, outputs):
 
 
 def check_case(name, files):
-    # cqrlog.adif 由来のファイルは、わざと宣言長の合わないCOMMENTを含む
     errors = [e for n, t in files.items() if n.endswith((".adi", ".adif"))
-              for e in check_lengths(n, t) if "<COMMENT:6>" not in e]
+              for e in check_lengths(n, t)]
     data = lambda n: (DATA / n).read_text("utf-8")
     if name == "create-input":
         errors += check_create_input([data("pota_app.adif"), data("cqrlog.adif")], files["out.adif"])
@@ -288,25 +315,165 @@ def check_case(name, files):
     return errors
 
 
+def load_module(name):
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("target", REPO / name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def check_units():
-    """CLIからは通信なしで試せない関数と、全スクリプトの --help"""
+    """CLIからは通信なしで試せない関数など。1つが例外で落ちても残りは続ける"""
     errors = []
+
+    def expect(label, got, want):
+        if got != want:
+            errors.append(f"{label}: {got!r} (期待 {want!r})")
+
+    for check in (check_options, check_calls, check_jarl, check_ref):
+        try:
+            check(expect)
+        except Exception as e:
+            errors.append(f"{check.__name__}: 例外 {e.__class__.__name__}: {e}")
+    return errors
+
+
+def check_options(expect):
     for path in sorted(REPO.glob("*.py")):
         if path.name != FD:  # FDはargparseを使わず --help が無い
             for opt in ("--help", "--version"):
                 if opt == "--version" and not script_version(path.name):
                     continue
-                if run_script([path.name, opt], REPO).returncode:
-                    errors.append(f"{path.name} {opt} が失敗")
-    sys.dont_write_bytecode = True
-    spec = importlib.util.spec_from_file_location("cjm", REPO / "check_jarl_membership.py")
-    cjm = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cjm)
+                expect(f"{path.name} {opt}", run_script([path.name, opt], REPO).returncode, 0)
+
+
+def check_calls(expect):
+    # コールサインの正規化は4本に同じ実装がある
+    for script, func in [(BUILD, "base_call"), (POLO_BUILD, "base_call"),
+                         (PIVOT, "normalize_call"), (JARL, "normalize_call")]:
+        normalize_call = getattr(load_module(script), func)
+        for call, want in [("JA1QRA/1", "JA1QRA"), ("JA1QRA/QRP", "JA1QRA"), ("HL1/JK1QRC", "JK1QRC"),
+                           ("HL1/7K4QRC", "7K4QRC"), ("KH0/8J1RL", "8J1RL"), ("7K4QRC/1", "7K4QRC"),
+                           ("JK1QRC/HL1", "JK1QRC"), ("hl1/jk1qrc", "JK1QRC"), ("HL3/N4E", "N4E")]:
+            expect(f"{script} {func}({call})", normalize_call(call), want)
+
+
+def check_jarl(expect):
+    """JARL会員検索。Seleniumを偽物に置き換え、結果が遅れて差し替わるページを再現する"""
+    cjm = load_module(JARL)
     for text, want in [("○ YES", False), ("○ NO", True), ("×", True), ("", False),
                        ("○ YES via JA1QRA", False)]:
-        if cjm.is_nonforwardable(text) != want:
-            errors.append(f"is_nonforwardable({text!r}) が {want} でない")
-    return errors
+        expect(f"is_nonforwardable({text})", cjm.is_nonforwardable(text), want)
+
+    class Page:
+        """検索ボタンの後、2回待つまでは前の局の結果が残るページ"""
+        def __init__(self):
+            self.shown = self.pending = None
+            self.typed, self.ticks = "", 0
+        def tick(self):
+            self.ticks += 1
+            if self.pending and self.ticks >= 2:
+                self.shown, self.pending = self.pending, None
+        def element(self, name):
+            page = self
+            return SimpleNamespace(
+                name=name, text=f"{self.shown} ×", clear=lambda: None,
+                send_keys=lambda v: setattr(page, "typed", v),
+                click=lambda: (setattr(page, "pending", page.typed), setattr(page, "ticks", 0)))
+        def find_element(self, _by, name):
+            return self.element(name)
+        def find_elements(self, _by, name):
+            return [self.element(name)] if self.shown else []
+        def get(self, _url):
+            pass
+        def quit(self):
+            pass
+
+    class Wait:
+        def __init__(self, page, _timeout):
+            self.page = page
+        def until(self, condition):
+            for _ in range(10):
+                if got := condition(self.page):
+                    return got
+                self.page.tick()
+            raise RuntimeError("timeout")
+
+    def present(locator):
+        return lambda page: (page.element(locator[1])
+                             if locator[1] != cjm.RESULT_ELEMENT_ID or page.shown else None)
+
+    cjm.By = SimpleNamespace(ID="id")
+    cjm.WebDriverWait = Wait
+    cjm.StaleElementReferenceException = LookupError
+    cjm.EC = SimpleNamespace(presence_of_element_located=present,
+                             staleness_of=lambda el: lambda page: f"{page.shown} ×" != el.text)
+    cjm.build_driver = lambda *_: Page()
+    cjm.time = SimpleNamespace(sleep=lambda _: None)
+
+    def search(calls):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return cjm.worker(1, calls, True, None, 0, 1, False, 1, len(calls),
+                              threading.Lock(), {"done": 0})
+
+    calls = ["JA1QRA", "JA1QRB", "JA1QRC"]
+    expect("JARL連続検索", search(calls), [(c, f"{c} ×", "OK") for c in calls])
+    real, count = cjm.search_one, iter(range(9))
+
+    def fail_once(driver, call):
+        if next(count) == 0:
+            raise RuntimeError
+        return real(driver, call)
+    cjm.search_one = fail_once
+    expect("JARL再試行で成功", search(["JA1QRA"]), [("JA1QRA", "JA1QRA ×", "OK")])
+
+
+def check_ref(expect):
+    """市区町村→JCC/JCG/AJA番号の変換、キャッシュ、-u の書き込み"""
+    ref = load_module(REFCSV)
+    muni = {"1": ("石川県", "能登町"), "2": ("愛知県", "蒲郡市"), "3": ("兵庫県", "上郡町"),
+            "4": ("東京都", "八丈町")}
+    cities = {"石川県": ["鹿島郡中能登町", "鳳珠郡能登町"], "愛知県": ["蒲郡市"],
+              "兵庫県": ["赤穂郡上郡町"], "東京都": ["八丈島八丈町"]}
+    master = {"pref_to_area": {"石川": "30", "愛知": "20", "兵庫": "27", "東京": "10"},
+              "jcc_master": {("20", "蒲郡市"): "2015"}, "aja_master": {},
+              "jcg_children": {("10", "八丈町"): "10006"},
+              "jcg_base": {("30", "鹿島"): "30003", ("30", "鳳珠"): "30009", ("27", "赤穂"): "27001"}}
+    names, codes = ref.build_muni_award_unit_map(muni, cities, master)
+    expect("郡名", names, {"1": "石川県鳳珠郡", "2": "愛知県蒲郡市", "3": "兵庫県赤穂郡",
+                           "4": "東京都八丈島八丈町"})
+    expect("番号", codes, {"1": "JCG30009", "2": "JCC2015", "3": "JCG27001", "4": "JCG10006"})
+
+    ref.time = SimpleNamespace(sleep=lambda _: None)
+    parks = {"JP-1": {"lat": 1, "lon": 1}}
+    old = {"muni": "石川県鹿島郡", "jarl": "JCG30003"}  # 1.8.0以前のキャッシュ
+    for muni_cd, cache, want in [
+            (None, {}, {"muni": None, "jarl": None}), (None, {"JP-1": old}, old),
+            ("1", {"JP-1": old}, {"muni": "石川県鳳珠郡", "jarl": "JCG30009",
+                                  "rev": ref.MUNI_CACHE_REV})]:
+        ref.query_gsi_muni_cd = lambda *_a, **_k: muni_cd
+        ref.resolve_all_municipalities(["JP-1"], parks, cache, names, codes, quiet=True)
+        expect(f"キャッシュ(応答 {muni_cd})", cache["JP-1"], want)
+    ref.query_gsi_muni_cd = lambda *_a, **_k: "1"
+    failed = {"JP-1": {"muni": None, "jarl": None}}
+    ref.resolve_all_municipalities(["JP-1"], parks, failed, names, codes, quiet=True)
+    expect("失敗後の再取得", failed["JP-1"]["jarl"], "JCG30009")
+
+    # Shift_JISの値とCRLFを含むファイルが、追加するタグ以外は1バイトも変わらないこと
+    head = b"x<EOH>\r\n<COMMENT:4>\x93\xfa\x96\x7b<MY_POTA_REF:7>JP-1181"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        shutil.copy(DATA / "parks.json", tmp)
+        adif = tmp / "a.adi"
+        adif.write_bytes(head + b"<EOR>\r\n")
+        cmd = [REFCSV, "-i", "a.adi", "-s", "JS1QSL", "-u", "-q", *OFFLINE]
+        run_script([*cmd, "--dry-run"], tmp)
+        expect("-u --dry-run", (adif.read_bytes(), (tmp / "a.adi.bak").exists()),
+               (head + b"<EOR>\r\n", False))
+        run_script(cmd, tmp)
+        expect("-u", adif.read_bytes(), head + b" <station_callsign:8>JS1QSL/1 <EOR>\r\n")
+        expect("-u の .bak", (tmp / "a.adi.bak").read_bytes(), head + b"<EOR>\r\n")
 
 
 # --- 実データ -----------------------------------------------------------

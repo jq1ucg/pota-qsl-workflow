@@ -72,6 +72,8 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
   1.5.0  -s/-scで付与するタグを行頭ではなく既存フィールドの末尾に追加する
          よう変更。タグ名もRUMLogNGエクスポートの慣習に合わせ小文字で出力
          (<eor>タグも小文字化)。
+  1.5.1  --helpの-sの説明を、実際の動作(既存タグは-f指定時のみ上書き)に合わせた。
+         末尾などにあるタグの無い文字列を、QSOとして出力しない。
 """
 
 import argparse
@@ -79,7 +81,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -98,7 +100,7 @@ def parse_records(text: str):
     records = []
     for chunk in EOR_RE.split(text):
         chunk = chunk.strip()
-        if chunk:
+        if FIELD_RE.search(chunk):  # タグの無い文字列はQSOではない
             records.append(chunk)
     return records
 
@@ -202,7 +204,7 @@ def main():
     ap.add_argument('--pota-field', default='my_pota_ref',
                      help='検証対象のPOTAタグ名 (default: my_pota_ref)')
     ap.add_argument('-s', '--station-callsign', metavar='CALLSIGN',
-                     help='全レコードにSTATION_CALLSIGNタグを付与(既存タグは上書き)。例: -s "JL1ICY/3"')
+                     help='全レコードにSTATION_CALLSIGNタグを付与(既存タグは-f指定時のみ上書き)。例: -s "JL1ICY/3"')
     ap.add_argument('-sc', '--state-cnty', metavar='STATE,AJACODE',
                      help='全レコードにMY_STATE/MY_CNTY/JCCJCGAJAタグを付与(既存タグは-f指定時のみ上書き)。'
                           '例: -sc 10,AJA100108 -> MY_STATE=10 / MY_CNTY=10,100108 / JCCJCGAJA=AJA100108')

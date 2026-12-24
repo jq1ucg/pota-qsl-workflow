@@ -42,7 +42,7 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
 
 使い方:
     python3 create-input-build_qsl_cards.py alladif.adif -o input_for_build_qsl_cards.adif
-    python3 create-input-build_qsl_cards.py alladif.adif | python3 build_qsl_cards.py -
+    python3 build_qsl_cards.py input_for_build_qsl_cards.adif
     python3 create-input-build_qsl_cards.py a.adif b.adif -o merged.adif --dedupe
 
 オプション:
@@ -57,6 +57,11 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
     --version               バージョン番号を表示して終了
 
 変更履歴:
+    1.3.2  宣言長が合わないフィールドを補正する(文字数で数えた日本語の値が
+           途中で切れる、長すぎる宣言長で次のタグの"<"が値に入る、の2つ)。
+           値の中の"<TAG:n>"という文字列を別のフィールドとして重複出力する
+           不具合と、タグの無い文字列をレコードとして出力する不具合を修正。
+           使い方の例から、動作しない標準入力の指定を削除。
     1.3.1  除去対象タグ(<APP_CQRLOG_PROFILE>等)の値に日本語などのマルチ
            バイト文字があると、後続のフィールドまで消える不具合を修正
            (値の長さを文字数ではなくバイト数で数える)。
@@ -76,7 +81,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
@@ -125,40 +130,53 @@ def strip_embedded_headers(text: str) -> str:
 
 
 def parse_records(text: str):
-    """<EOR>区切りのQSOレコード文字列のリストを返す(空要素は除外)"""
+    """<EOR>区切りのQSOレコード文字列のリストを返す(タグの無い要素は除外)"""
     records = []
     for chunk in EOR_RE.split(text):
         chunk = chunk.strip()
-        if chunk:
+        if FIELD_RE.search(chunk):
             records.append(chunk)
     return records
 
 
-def record_fields(record: str) -> dict:
-    """<TAG:len>value 形式のフィールドを {TAG: value} に変換する。
-    valueはADIFの仕様通りバイト長で切り出す(日本語等マルチバイト対応)。"""
-    fields = {}
-    for m in FIELD_RE.finditer(record):
-        tag = m.group(1).upper()
-        byte_len = int(m.group(2))
-        start = m.end()
-        value = record[start:].encode("utf-8")[:byte_len].decode("utf-8", errors="replace")
-        fields[tag] = value
-    return fields
+def field_value_end(record: str, m) -> int:
+    """FIELD_REのマッチmの値が終わる位置を返す。ADIFの長さはバイト数だが、
+    次の2つの誤った宣言長は、正しい値の終わりに補正する。
+      - 文字数で数えている(日本語の値で、バイト数より短い)
+      - 長すぎて、次のタグの"<"まで含んでいる"""
+    start = m.end()
+    length = int(m.group(2))
+    nxt = FIELD_RE.search(record, start)
+    actual = record[start:nxt.start() if nxt else len(record)].rstrip()
+    if len(actual) == length != len(actual.encode("utf-8")):
+        return start + length
+    end = start + len(record[start:].encode("utf-8")[:length].decode("utf-8", errors="ignore"))
+    if nxt and nxt.start() < end < nxt.end():
+        return nxt.start()
+    return end
 
 
 def split_record_fields(record: str):
     """レコードを出現順のタグ単位に分割する。戻り値は
-    [(タグ名, "<tag:len>value"形式のフィールド全体のテキスト), ...]
+    [(タグ名, 値, "<tag:len>value"形式のフィールド全体のテキスト, 宣言長を補正したか), ...]
     のリスト(出現順、重複タグもすべて保持する)。"""
     fields = []
-    for m in FIELD_RE.finditer(record):
-        tag = m.group(1).upper()
-        byte_len = int(m.group(2))
-        start = m.end()
-        value = record[start:].encode("utf-8")[:byte_len].decode("utf-8", errors="replace")
-        fields.append((tag, record[m.start():start] + value))
+    pos = 0
+    while m := FIELD_RE.search(record, pos):
+        pos = field_value_end(record, m)
+        value = record[m.end():pos]
+        length = len(value.encode("utf-8"))
+        fixed = length != int(m.group(2))
+        tag_text = m.group(0)
+        if fixed:
+            tag_text = re.sub(r":\d+", f":{length}", tag_text, count=1)
+        fields.append((m.group(1).upper(), value, tag_text + value, fixed))
     return fields
+
+
+def record_fields(record: str) -> dict:
+    """<TAG:len>value 形式のフィールドを {TAG: value} に変換する。"""
+    return {tag: value for tag, value, _, _ in split_record_fields(record)}
 
 
 LEAD_TAGS = ("QSO_DATE", "TIME_ON", "CALL")
@@ -173,12 +191,12 @@ def reorder_record_fields(record: str) -> str:
     if not fields:
         return record
 
-    qso_date_idx = next((i for i, (tag, _) in enumerate(fields) if tag == "QSO_DATE"), None)
+    qso_date_idx = next((i for i, (tag, *_) in enumerate(fields) if tag == "QSO_DATE"), None)
 
     lead = []
     used = set()
     for lead_tag in LEAD_TAGS:
-        for i, (tag, text) in enumerate(fields):
+        for i, (tag, _, text, _) in enumerate(fields):
             if i not in used and tag == lead_tag:
                 lead.append(text)
                 used.add(i)
@@ -186,7 +204,7 @@ def reorder_record_fields(record: str) -> str:
 
     middle = []
     trailing = []
-    for i, (tag, text) in enumerate(fields):
+    for i, (tag, _, text, _) in enumerate(fields):
         if i in used:
             continue
         if qso_date_idx is not None and i < qso_date_idx:
@@ -264,6 +282,7 @@ def main():
     already_present = 0
     overwritten = 0
     no_sig = 0
+    fixed_lengths = 0
 
     for fname, text in sources:
         body = strip_embedded_headers(text)
@@ -287,6 +306,7 @@ def main():
             elif not has_pota:
                 no_sig += 1
 
+            fixed_lengths += sum(fixed for *_, fixed in split_record_fields(rec))
             rec = reorder_record_fields(rec)
 
             if args.dedupe:
@@ -310,6 +330,8 @@ def main():
     print(f"  {args.pota_field}: 追加 {added} 件 / 上書き {overwritten} 件 / "
           f"既存のためスキップ {already_present} 件 / "
           f"{args.sig_field}={args.sig_value}でないため付与せず {no_sig} 件", file=sys.stderr)
+    if fixed_lengths:
+        print(f"  宣言長が値と合わないフィールドを補正: {fixed_lengths} 個", file=sys.stderr)
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
