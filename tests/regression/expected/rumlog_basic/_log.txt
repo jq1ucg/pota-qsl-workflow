@@ -1,0 +1,8 @@
+$ rumlogng-merge-adif.py rumlog.adi -o out.adi
+[rumlogng-merge-adif.py] exit=0
+--- stderr
+  読込: rumlog.adi (6件 / 採用6件)
+完了(v<VER>): 総レコード数 6 件 / 出力 6 件 / my_pota_refあり 5 件 / my_pota_refなし 1 件
+[info] 出力ファイルに書き込み完了: out.adi
+--- stdout
+

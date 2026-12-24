@@ -1,0 +1,13 @@
+$ rumlogng-merge-adif.py rumlog.adi -s JL1ICY/3 -sc 10,AJA100108 -o out.adi
+[rumlogng-merge-adif.py] exit=0
+--- stderr
+  読込: rumlog.adi (6件 / 採用6件)
+完了(v<VER>): 総レコード数 6 件 / 出力 6 件 / my_pota_refあり 5 件 / my_pota_refなし 1 件
+  STATION_CALLSIGN: 追加 5 件 / 上書き 0 件 / スキップ(既存のため) 1 件
+  MY_STATE: 追加 5 件 / 上書き 0 件 / スキップ(既存のため) 1 件
+  MY_CNTY: 追加 6 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+  JCCJCGAJA: 追加 6 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+タグ付与合計: 追加 22 件 / 上書き 0 件 / スキップ 2 件 (-f未指定のため既存タグは上書きせずスキップ)
+[info] 出力ファイルに書き込み完了: out.adi
+--- stdout
+

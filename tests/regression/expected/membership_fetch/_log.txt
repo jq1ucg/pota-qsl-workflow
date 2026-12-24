@@ -1,0 +1,11 @@
+$ check_jarl_membership.py -f -o list.txt --merge-into noqsl_old.txt
+[check_jarl_membership.py] exit=0
+--- stderr
+check_jarl_membership.py v<VER> (--fetch モード)
+取得日時表記: 2026年7月1日現在
+個別コールサイン: 2件
+パターン: 2件 (JARL開設局)
+出力先: list.txt
+マージ先 noqsl_old.txt に 3件追加(重複除く)
+--- stdout
+

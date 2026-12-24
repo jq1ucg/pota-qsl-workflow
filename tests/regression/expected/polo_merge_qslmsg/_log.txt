@@ -1,0 +1,25 @@
+$ polo-merge-adif.py polo1.adi -o add.adi -a -qma
+[polo-merge-adif.py] exit=0
+--- stderr
+  読込: polo1.adi (2件) [QSLMSG: JP-1181 多摩川の公園]
+
+完了: add.adi に 2件を出力しました
+--- stdout
+
+$ polo-merge-adif.py polo1.adi -o replace.adi -a -qmr
+[polo-merge-adif.py] exit=0
+--- stderr
+  読込: polo1.adi (2件) [QSLMSG: JP-1181 多摩川の公園]
+
+完了: replace.adi に 2件を出力しました
+--- stdout
+
+$ polo-merge-adif.py polo1.adi -qma -qmr
+[polo-merge-adif.py] exit=2
+--- stderr
+usage: polo-merge-adif.py [-h] [-o OUTPUT] [--dedupe] [-a] [-c COMMENT] [-qma]
+                          [-qmr] [--version]
+                          files [files ...]
+polo-merge-adif.py: error: -qma と -qmr は同時に指定できません
+--- stdout
+

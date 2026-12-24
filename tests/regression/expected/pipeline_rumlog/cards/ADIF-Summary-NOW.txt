@@ -1,0 +1,9 @@
+バージョン: <VER>
+総QSO数: 6
+局数(uniq): 4
+出力先: <TMP>/cards
+------------------------------------------------------------
+AK1A            1件 -> AK1A.adif
+JA1AAA          3件 -> JA1AAA.adif
+JK1MGC          1件 -> JK1MGC.adif
+K1ABC           1件 -> K1ABC.adif

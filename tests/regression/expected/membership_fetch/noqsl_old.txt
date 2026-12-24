@@ -1,0 +1,8 @@
+# 既存リスト
+JA2XYZ
+JA7OLD
+
+# --- check_jarl_membership.py によるマージ追加分 (3件) ---
+JA1XYZ
+REGEX:^JA[0-9]RL$
+REGEX:^JA[0-9]YRL

@@ -1,0 +1,12 @@
+$ rumlogng-merge-adif.py none.adi
+[rumlogng-merge-adif.py] exit=1
+--- stderr
+[error] ファイルが見つかりません: none.adi
+--- stdout
+
+$ rumlogng-merge-adif.py rumlog.adi -sc 10
+[rumlogng-merge-adif.py] exit=1
+--- stderr
+[error] -sc/--state-cnty の形式が不正です(STATE,AJACODEの形式で指定してください): 10
+--- stdout
+

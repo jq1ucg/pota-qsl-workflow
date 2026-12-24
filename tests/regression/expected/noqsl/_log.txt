@@ -1,0 +1,57 @@
+$ fetch_jarl_noqsl.py
+[fetch_jarl_noqsl.py] exit=0
+--- stderr
+fetch_jarl_noqsl.py version <VER>
+取得日時表記: 2026年7月1日現在
+個別コールサイン: 2件
+JARL開設局: 20件
+出力先: 標準出力
+--- stdout
+# JARL「QSLカード受け取りを希望しない局リスト」(2026年7月1日現在)
+# 取得元: https://www.jarl.org/Japanese/5_Nyukai/noqsl.html
+# fetch_jarl_noqsl.py version <VER>
+# pivot_qso_for_glabels.py --exclude-file で読み込む除外リスト
+#
+# --- 個別コールサイン (2件) ---
+JA1XYZ
+JA2XYZ
+#
+# --- JARL開設局 (20件) ---
+# 中央局(JA1RL)・地方局(JA*RL)・補助局(JA*YRL)
+JA0RL
+JA1RL
+JA2RL
+JA3RL
+JA4RL
+JA5RL
+JA6RL
+JA7RL
+JA8RL
+JA9RL
+JA0YRL
+JA1YRL
+JA2YRL
+JA3YRL
+JA4YRL
+JA5YRL
+JA6YRL
+JA7YRL
+JA8YRL
+JA9YRL
+
+$ fetch_jarl_noqsl.py -o list.txt
+[fetch_jarl_noqsl.py] exit=0
+--- stderr
+fetch_jarl_noqsl.py version <VER>
+取得日時表記: 2026年7月1日現在
+個別コールサイン: 2件
+JARL開設局: 20件
+出力先: list.txt
+--- stdout
+
+$ fetch_jarl_noqsl.py --url https://example.invalid/x
+[fetch_jarl_noqsl.py] exit=1
+--- stderr
+エラー: https://example.invalid/x の取得に失敗しました: <urlopen error 回帰試験では未登録のURL: https://example.invalid/x>
+--- stdout
+

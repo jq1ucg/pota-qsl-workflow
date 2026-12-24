@@ -1,0 +1,11 @@
+$ polo-merge-adif.py polo1.adi polo2.adi polo3.adi -o out.adi --dedupe -a -c 一斉移動
+[polo-merge-adif.py] exit=0
+--- stderr
+  読込: polo1.adi (2件) [COMMENTS: JP-1181 多摩川の公園 一斉移動]
+  読込: polo2.adi (3件) [COMMENTS: JP-0209 県境の森 一斉移動]
+警告: polo3.adi のヘッダからPOTA情報を抽出できませんでした
+  読込: polo3.adi (1件) [COMMENTS: 一斉移動]
+
+完了: out.adi に 5件を出力しました(重複 1件を除去)
+--- stdout
+

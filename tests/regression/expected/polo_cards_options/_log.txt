@@ -1,0 +1,41 @@
+$ polo_build_qsl_cards.py nostation.adi --csv -s JL1ICY -a -o ns
+[polo_build_qsl_cards.py] exit=0
+--- stderr
+[info] pota.app APIから日本全公園情報を取得中: https://api.pota.app/program/parks/JP
+[info] 公園情報 6件を取得
+--- stdout
+バージョン: <VER>
+総QSO数: 5
+局数(uniq): 5
+出力先: <TMP>/ns
+------------------------------------------------------------
+JA1AAA          1件  #POTA番号なし：20260704
+JA1BBB          1件  #POTA番号なし：20260704
+JA1CCC          1件  #POTA番号なし：20260704
+JA1DDD          1件  #POTA番号なし：20260704
+JA1EEE          1件
+------------------------------------------------------------
+[warn] JA1BBB QSO1(20260704 010300): 公園REF JP-0209 は複数県(JP-SZ,JP-GF)にまたがるため、先頭のPOTA県コードJP-SZのエリア番号2を使用します
+[warn] JA1CCC QSO1(20260704 010400): 公園REF JP-9999 がpota.app APIに見つからないためSTATION_CALLSIGNを補完できません
+[warn] JA1EEE QSO1(20260704 010600): station_callsignタグもmy_pota_refタグも無いため補完できません
+------------------------------------------------------------
+サマリCSV作成: ns/qsl_cards.csv
+明細CSV作成: ns/detail/ (5ファイル)
+サマリ出力: ns/CSV-Summary-<NOW>.txt
+
+$ polo_build_qsl_cards.py polo1.adi --csv -L -a -o ex
+[polo_build_qsl_cards.py] exit=0
+--- stderr
+--- stdout
+バージョン: <VER>
+総QSO数: 2
+局数(uniq): 2
+出力先: <TMP>/ex
+------------------------------------------------------------
+JA1AAA          1件
+JA2BBB          1件  #POTA番号なし：20260704
+------------------------------------------------------------
+サマリCSV作成: ex/qsl_cards.csv
+明細CSV作成: ex/detail/ (2ファイル)
+サマリ出力: ex/CSV-Summary-<NOW>.txt
+

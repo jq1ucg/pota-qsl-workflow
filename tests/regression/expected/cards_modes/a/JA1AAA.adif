@@ -1,0 +1,5 @@
+<EOH>
+
+<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>010203 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-1181 <comment:31>POTA JP-1181 多摩川の公園 <eor>
+<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>010203 <band:3>40M <mode:3>ssb <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-1181 <comment:6>重複 <eor>
+<call:8>JA1AAA/1 <qso_date:8>20260704 <time_on:6>020000 <band:3>20m <mode:2>CW <rst_sent:3>599 <rst_rcvd:3>589 <my_pota_ref:7>JP-1181 <comment:19>備考 県立公園 <name:13>山田 太郎 <qth:9>東京都 <gridsquare:4>PM95 <eor>

@@ -1,0 +1,47 @@
+[
+ {
+  "reference": "JP-1181",
+  "name": "x",
+  "latitude": 35.65,
+  "longitude": 139.54,
+  "locationDesc": "JP-TK"
+ },
+ {
+  "reference": "JP-0209",
+  "name": "x",
+  "latitude": 35.0,
+  "longitude": 137.8,
+  "locationDesc": "JP-SZ,JP-GF"
+ },
+ {
+  "reference": "JP-0300",
+  "name": "x",
+  "latitude": 43.7,
+  "longitude": 142.8,
+  "locationDesc": "JP-HK"
+ },
+ {
+  "reference": "JP-0400",
+  "name": "x",
+  "latitude": 30.0,
+  "longitude": 130.0,
+  "locationDesc": "JP-XX"
+ },
+ {
+  "reference": "JP-0500",
+  "name": "x",
+  "latitude": 0,
+  "longitude": 0,
+  "locationDesc": ""
+ },
+ {
+  "reference": "JP-0777",
+  "name": "x",
+  "latitude": 35.5,
+  "longitude": 139.6,
+  "locationDesc": "JP-KN"
+ },
+ {
+  "name": "no ref"
+ }
+]

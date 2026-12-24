@@ -1,0 +1,12 @@
+# JARL「QSLカード受け取りを希望しない局リスト」(2026年7月1日現在)
+# 取得元: https://www.jarl.org/Japanese/5_Nyukai/noqsl.html
+# pivot_qso_for_glabels.py --exclude-file で読み込む除外リスト
+#
+# --- 個別コールサイン (2件) ---
+JA1XYZ
+JA2XYZ
+#
+# --- パターン(正規表現) ---
+# JARLが開設している中央局(JA1RL)・地方局(JA*RL)・補助局(JA*YRLほか)
+REGEX:^JA[0-9]RL$
+REGEX:^JA[0-9]YRL

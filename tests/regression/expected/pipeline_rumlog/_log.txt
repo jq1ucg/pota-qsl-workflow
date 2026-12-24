@@ -1,0 +1,50 @@
+$ rumlogng-merge-adif.py rumlog.adi rumlog2.adi --dedupe -s JL1ICY/1 | polo-lotw-fill.py -p POTA-REF.csv -o 2.adi
+[rumlogng-merge-adif.py] exit=0
+--- stderr
+  読込: rumlog.adi (6件 / 採用5件)
+  読込: rumlog2.adi (2件 / 採用1件)
+完了(v<VER>): 総レコード数 8 件 / 出力 6 件 (重複除去 2 件) / my_pota_refあり 7 件 / my_pota_refなし 1 件
+  STATION_CALLSIGN: 追加 7 件 / 上書き 0 件 / スキップ(既存のため) 1 件
+タグ付与合計: 追加 7 件 / 上書き 0 件 / スキップ 1 件 (-f未指定のため既存タグは上書きせずスキップ)
+[polo-lotw-fill.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (3件)
+[warn] レコード4(POTA JP-0209): 複数県にまたがる公園でCOMMENTに県マーカーが無く、-c/--choiceの指定も無いため、先頭候補を使用
+[warn] レコード5: my_pota_refタグなし
+完了(v<VER>): 総レコード数 6 件 / MY_STATE付与 4 件 / MY_CNTY付与 5 件 / jccjcgaja付与 5 件 / my_pota_refタグなし 1 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 1 件 / 警告 2 件
+[info] 出力ファイルに書き込み完了: 2.adi
+--- stdout
+
+$ build_qsl_cards.py 2.adi -o cards
+[build_qsl_cards.py] exit=0
+--- stderr
+--- stdout
+バージョン: <VER>
+総QSO数: 6
+局数(uniq): 4
+出力先: <TMP>/cards
+------------------------------------------------------------
+AK1A            1件 -> AK1A.adif
+AK1A            1件  #POTA番号なし：20260801
+JA1AAA          3件 -> JA1AAA.adif
+JA1AAA          3件  #POTA番号なし：20260703/20260704
+JK1MGC          1件 -> JK1MGC.adif
+JK1MGC          1件
+K1ABC           1件 -> K1ABC.adif
+K1ABC           1件
+------------------------------------------------------------
+サマリCSV作成: cards/qsl_cards.csv
+明細CSV作成: cards/detail/ (4ファイル)
+サマリ出力: cards/ADIF-Summary-<NOW>.txt
+サマリ出力: cards/CSV-Summary-<NOW>.txt
+
+$ pivot_qso_for_glabels.py cards/detail -o labels.csv
+[pivot_qso_for_glabels.py] exit=0
+--- stderr
+--- stdout
+バージョン: <VER>
+入力ファイル数: 4
+局数: 4
+出力ラベル数(行数): 4  (1ラベルあたり最大5QSO)
+出力先: labels.csv
+

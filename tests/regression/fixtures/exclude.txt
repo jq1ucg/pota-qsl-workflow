@@ -1,0 +1,4 @@
+# comment
+
+ja9zzz
+REGEX:^JA[0-9]RL$

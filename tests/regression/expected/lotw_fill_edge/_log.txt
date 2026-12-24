@@ -1,0 +1,27 @@
+$ polo-lotw-fill.py -p POTA-REF.csv lotw_edge.adi -o keep.adi
+[polo-lotw-fill.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (3件)
+[warn] レコード2: my_pota_refタグなし
+[warn] レコード3: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+完了(v<VER>): 総レコード数 4 件 / MY_STATE付与 1 件 / MY_CNTY付与 1 件 / jccjcgaja付与 1 件 / my_pota_refタグなし 1 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 1 件 / 警告 2 件
+[info] 出力ファイルに書き込み完了: keep.adi
+--- stdout
+
+$ polo-lotw-fill.py -p POTA-REF.csv --overwrite lotw_edge.adi -o overwrite.adi
+[polo-lotw-fill.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (3件)
+[warn] レコード2: my_pota_refタグなし
+[warn] レコード3: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+完了(v<VER>): 総レコード数 4 件 / MY_STATE付与 2 件 / MY_CNTY付与 2 件 / jccjcgaja付与 2 件 / my_pota_refタグなし 1 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 警告 2 件
+[info] 出力ファイルに書き込み完了: overwrite.adi
+--- stdout
+
+$ polo-lotw-fill.py -p POTA-REF.csv -c bad lotw_edge.adi
+[polo-lotw-fill.py] exit=1
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (3件)
+[error] -c/--choiceの形式が不正です(公園REF:行番号): 'bad'
+--- stdout
+
