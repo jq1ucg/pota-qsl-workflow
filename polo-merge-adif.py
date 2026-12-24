@@ -2,8 +2,6 @@
 """
 polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFにマージする
 
-Version: 1.0.0
-
 使い方:
     python3 polo-merge-adif.py file1.adi file2.adi ... -o merged.adi
     python3 polo-merge-adif.py *.adi -o merged.adi --dedupe
@@ -21,6 +19,10 @@ Version: 1.0.0
     -qma           -a/-cの内容をCOMMENTSではなくQSLMSGタグに連結して記入する
     -qmr           -a/-cの内容をCOMMENTSではなくQSLMSGタグに書き換えて記入する(既存値を置換)
     --version      バージョン番号を表示して終了
+
+変更履歴:
+    1.1.1  改行・行末空白を含む値で長さがずれる不具合と、長さが文字の途中を指す
+           値で異常終了する不具合を修正。
 """
 
 import argparse
@@ -28,7 +30,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -44,15 +46,30 @@ def extract_pota_info(text: str):
     return m.group(1).strip() if m else ""
 
 
+def value_end(text: str, start: int, byte_len: int) -> int:
+    """startから始まる値(長さはバイト数)の終わりの文字位置を返す"""
+    head = text[start:start + byte_len].encode("utf-8")[:byte_len]
+    return min(len(text), start + len(head.decode("utf-8", errors="replace")))
+
+
+def trim_record(chunk: str) -> str:
+    """レコード前後の空白を除く。最後の値に含まれる空白・改行は、長さの表記と
+    ずれないよう残す。"""
+    rec = chunk.lstrip()
+    end = len(rec.rstrip())
+    for m in FIELD_RE.finditer(rec):
+        end = max(end, value_end(rec, m.end(), int(m.group(2))))
+    return rec[:end]
+
+
 def parse_records(text: str):
     """ヘッダ部を除いたQSOレコード文字列のリストを返す"""
     m = EOH_RE.search(text)
     body = text[m.end():] if m else text
     records = []
     for chunk in EOR_RE.split(body):
-        chunk = chunk.strip()
-        if chunk:
-            records.append(chunk)
+        if chunk.strip():
+            records.append(trim_record(chunk))
     return records
 
 
@@ -79,8 +96,8 @@ def add_field(record: str, tag_name: str, text: str, replace: bool = False) -> s
         byte_length = int(m.group(1))
         start = m.end()
         # ADIFの長さはバイト数なので、バイト単位で値を切り出す
-        old_value = record[start:].encode("utf-8")[:byte_length].decode("utf-8")
-        end = start + len(old_value)
+        end = value_end(record, start, byte_length)
+        old_value = record[start:end]
         new_value = text if replace else f"{old_value} {text}"
         new_tag = f"<{tag_name}:{len(new_value.encode('utf-8'))}>{new_value}"
         return record[:m.start()] + new_tag + record[end:]
@@ -132,7 +149,7 @@ def main():
         if not path.exists():
             skipped_files.append(fname)
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_bytes().decode('utf-8', errors='replace')
 
         comment_parts = []
         if args.a:
@@ -170,7 +187,7 @@ def main():
         "<EOH>\n\n"
     )
 
-    with open(args.output, "w", encoding="utf-8") as f:
+    with open(args.output, "w", encoding="utf-8", newline="") as f:
         f.write(header)
         for rec in all_records:
             f.write(rec + "\n<EOR>\n\n")

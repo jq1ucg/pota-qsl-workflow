@@ -33,6 +33,8 @@ glabelsの差し込み印刷(Merge)で1ラベルに複数QSOを印刷するた�
 1つにまとめられる。
 
 CHANGELOG:
+    1.23 (2026-12-24) KH0/7K1AAAやVK9X/JA1AAAの局の判定と、小文字のコールサインが別の局に
+         なる不具合を修正。BOM付きの除外リストで先頭の局が除外されない不具合を修正。
     1.22 (2026-08-17) -cn/--column-names オプションを追加。出力(横持ち)のカラム名・
          順序をカンマ区切り文字列で指定できるようにした(番号はプログラム側で自動付与)。
          指定時、入力CSVの必須列チェックも-cnで指定した列名に従う(未指定時は従来通り
@@ -62,7 +64,7 @@ CHANGELOG:
          - -o/--output にディレクトリを指定した場合のエラーチェック
 """
 
-__version__ = "1.22"
+__version__ = "1.23"
 
 import argparse
 import csv
@@ -92,11 +94,10 @@ def parse_column_names(spec: str) -> list[str]:
         sys.exit(f"エラー: -cn/--column-namesに重複した列名があります: {dupes}")
     return names
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
-# (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
-#  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
-#  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+# 「本来のコールサインらしい形式」判定用: プレフィックス + 数字1桁 + サフィックス(末尾は英字)。
+# 7K1AAA・8J1TEST・3D2AB・E51ABのように数字を含むプレフィックスや、8N100Aのように数字を
+# 含むサフィックスにも対応する。"HL1"のような国別プレフィックスだけの符号とは一致しない。
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z0-9]{0,6}[A-Z]$")
 
 
 def format_date(value: str) -> str:
@@ -136,7 +137,7 @@ def collect_csv_paths(inputs: list[Path], recursive: bool) -> list[Path]:
 def load_rows(input_path: Path, required_fields: list[str]) -> list[dict]:
     with input_path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        missing = [c for c in required_fields if c not in reader.fieldnames]
+        missing = [c for c in required_fields if c not in (reader.fieldnames or [])]
         if missing:
             sys.exit(f"エラー: 入力CSVに必要な列がありません({input_path}): {missing}\n"
                       f"検出された列: {reader.fieldnames}")
@@ -160,11 +161,11 @@ def normalize_call(call: str) -> str:
       2. 海外プレフィックス付き型: HL1/JK1MGC, VK9/JA1ABC など
          → '/'の後ろ(本来のコールサイン)を採用
 
-    判定は「本来のコールサインらしい形式(プレフィックス+数字+英字2〜4文字)」に
+    判定は「本来のコールサインらしい形式(プレフィックス+数字+サフィックス)」に
     どちらが一致するかで行う。'/'を含まない場合はそのまま返す。
     表示用の元の値(row中のCALL列そのもの)は変更しない。
     """
-    call = call.strip()
+    call = call.strip().upper()
     parts = call.split("/")
     if len(parts) == 1:
         return parts[0]
@@ -173,8 +174,8 @@ def normalize_call(call: str) -> str:
     p0_is_call = bool(GENERIC_CALL_RE.match(p0))
     p1_is_call = bool(GENERIC_CALL_RE.match(p1))
 
-    if p1_is_call and not p0_is_call:
-        # 例: HL1/JK1MGC → JK1MGC (プレフィックス側は本来のコールサイン形式でない)
+    if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
+        # 例: HL1/JK1MGC、VK9X/JK1MGC → JK1MGC (両方が形式に合う場合は長い方)
         return p1
     # 例: JG2HPG/2, JG2HPG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
     return p0
@@ -206,7 +207,7 @@ def load_exclude_file(path: Path) -> tuple[set, list]:
 
     exact_calls = set()
     patterns = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue

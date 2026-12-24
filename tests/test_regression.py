@@ -11,15 +11,19 @@
 データは全て架空のもので、実ログは置かない。
 """
 
+import contextlib
 import csv
 import importlib.util
+import io
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = sorted(p.name for p in ROOT.glob("*.py"))
@@ -141,6 +145,33 @@ class TestMerge(Case):
         self.assertEqual(out[1]["COMMENTS"], "memo JP-9001 架空公園")
 
 
+class TestLengths(Case):
+    def test_values_survive_every_tool(self):
+        """改行・行末の空白・日本語を含む値が、長さの表記とずれずに残る"""
+        table = self.write("POTA-REF.csv", POTA_REF)
+        address = "A\r\nB\r\nC\r\nD\r\n"
+        src = self.dir / "in.adi"
+        src.write_bytes(("test <EOH>\r\n" + qso("JA1AAA", APP_CQRLOG_PROFILE="1|長野県の自宅|x",
+                         MY_STATE="長野", ADDRESS=address, NAME="架空", MY_POTA_REF="JP-9001",
+                         QTH="x   ")).encode("utf-8"))
+        for name, *args in (("rumlogng-merge-adif.py", src, "-f", "-sc", "10,AJA100108"),
+                            ("polo-merge-adif.py", src, "-c", "memo"),
+                            ("polo-lotw-fill.py", src, "-p", table),
+                            ("create-input-build_qsl_cards.py", src)):
+            with self.subTest(name):
+                self.run_script(name, *args, "-o", "out.adi")
+                rec = parse_adif((self.dir / "out.adi").read_bytes().decode("utf-8"))[0]
+                got = [rec.get(k) for k in ("CALL", "ADDRESS", "NAME", "MY_POTA_REF", "QTH")]
+                self.assertEqual(got, ["JA1AAA", address, "架空", "JP-9001", "x   "])
+        self.run_script("split_adif_by_station_callsign.py", src, "-o", "s")
+        rec = parse_adif(next((self.dir / "s").iterdir()).read_bytes().decode("utf-8"))[0]
+        self.assertEqual((rec["ADDRESS"], rec["QTH"]), (address, "x   "))
+
+    def test_polo_merge_length_inside_character(self):
+        src = self.adif("in.adi", "<CALL:6>JA1AAA <COMMENTS:4>長野 <eor>\n")   # 文字の途中で切れる長さ
+        self.run_script("polo-merge-adif.py", src, "-c", "memo", "-o", "out.adi")
+
+
 class TestLotw(Case):
     def setUp(self):
         super().setUp()
@@ -158,10 +189,132 @@ class TestLotw(Case):
         for r in out:
             self.assertEqual((r["MY_STATE"], r["JCCJCGAJA"]), ("11", "JCC1101"))
 
-    @unittest.expectedFailure
-    def test_known_issue_fill_cnty_format(self):
-        # 既知の問題: "11,1101" を出力するが TQSL 2.8.6 は受け付けない (docs/lotw-tqsl.md)
+    def test_cnty_format(self):
+        # TQSL 2.8.6 は "11,1101" を受け付けない (docs/lotw-tqsl.md)
         self.assertEqual(self.fill()[0]["MY_CNTY"], "1101")
+        src = self.adif("r.adi", qso("JA1AAA"))
+        self.run_script("rumlogng-merge-adif.py", src, "-o", "r.out", "-sc", "09,JCG09015C")
+        self.assertEqual(self.records("r.out")[0]["MY_CNTY"], "09015")
+
+    def test_old_cnty_format_is_repaired(self):
+        old = {"MY_POTA_REF": "JP-9001", "MY_STATE": "11", "MY_CNTY": "11,1101"}
+        src = self.adif("in.adi", qso("JA1AAA", **old))
+        self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "a.adi")
+        self.assertEqual(self.records("a.adi")[0]["MY_CNTY"], "1101")
+        for extra in ([], ["-p", self.table]):
+            self.run_script("smarthamlog_lotw_upload.py", src, "-o", "l", "--tqsl-config", "none", *extra)
+            self.assertEqual(self.records(next((self.dir / "l").glob("*.adif")))[0]["MY_CNTY"], "1101")
+
+    def test_fill_picks_row_by_station_area(self):
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9002"),
+                        qso("JA1BBB", MY_POTA_REF="JP-9002", COMMENT="(JP-NN)"),
+                        qso("JA1CCC", MY_POTA_REF="JP-9001,JP-9002"),
+                        qso("JA1DDD", MY_POTA_REF="JP-9002", station="JA1ZZZ/1/P"))
+        self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "a.adi")
+        self.assertEqual([r.get("MY_STATE") for r in self.records("a.adi")], ["16", "09", "11", "16"])
+        self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "b.adi", "-c", "JP-9002:1")
+        self.assertEqual(self.records("b.adi")[0]["MY_STATE"], "09", "-c の指定が優先")
+
+    def test_empty_values(self):
+        """空の既存タグは「無い」のと同じ。JCCが空の公園には何も書かない"""
+        self.write("POTA-REF.csv", POTA_REF + "1,JP-9004,JP-KN(神奈川県),,\n")
+        empty = {"MY_STATE": "", "MY_CNTY": "", "JCCJCGAJA": ""}
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9001", **empty),
+                        qso("JA1BBB", MY_POTA_REF="JP-9004"))
+        self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "a.adi")
+        a, b = self.records("a.adi")
+        self.assertEqual((a["MY_STATE"], a["MY_CNTY"], a["JCCJCGAJA"]), ("11", "1101", "JCC1101"))
+        self.assertNotIn("MY_CNTY", b)
+        self.run_script("smarthamlog_lotw_upload.py", "-p", self.table, src, "-o", "l", "--tqsl-config", "none")
+        self.assertEqual(self.records(next((self.dir / "l").glob("*.adif")))[0]["MY_CNTY"], "1101")
+        self.run_script("rumlogng-merge-adif.py", src, "-o", "r.adi", "-sc", "10,AJA100108")
+        self.assertEqual(self.records("r.adi")[0]["MY_STATE"], "10")
+
+    def test_marker_skips_row_with_another_prefecture(self):
+        self.write("POTA-REF.csv", POTA_REF + "2,JP-9006,JP-AI(愛知県),愛知県架空市,JCC2001\n"
+                   "2,JP-9006,JP-GF(岐阜県),愛知県架空市,JCC2001\n2,JP-9006,JP-GF(岐阜県),岐阜県架空市,JCC1901\n")
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9006", COMMENTS="(JP-GF)"))
+        self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "a.adi")
+        self.assertEqual(self.records("a.adi")[0]["MY_CNTY"], "1901")
+
+    def test_build_pota_ref_survives_dropped_connection(self):
+        m = load("build_pota_ref_csv.py")
+        def drop(*a, **k):
+            raise ConnectionResetError
+        with mock.patch.object(m.urllib.request, "urlopen", drop):
+            self.assertIsNone(m.query_gsi_muni_cd(1, 1))
+
+    def test_station_case_does_not_split_files(self):
+        # 大小文字だけ違うファイル名は、Mac/Windowsでは片方が上書きされて消える
+        src = self.adif("in.adi", qso("JA1AAA"), qso("JA1BBB", station="ja1zzz/1"))
+        self.run_script("split_adif_by_station_callsign.py", src, "-o", "s")
+        self.run_script("smarthamlog_lotw_upload.py", src, "-o", "l", "--tqsl-config", "none")
+        for d in ("s", "l"):
+            files = list((self.dir / d).iterdir())
+            self.assertEqual([len(self.records(f)) for f in files], [2], d)
+
+    def test_tqsl_precheck_and_bad_freq(self):
+        config = self.write("config.xml", """<tqslconfig><field Id="JA_PREFECTURE"><enums>
+            <enum value="11"/></enums></field><field Id="JA_CITY_GUN_KU"><enums dependency="11">
+            <enum value="1101"/></enums></field></tqslconfig>""")
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9001", FREQ=".."))
+        for fmt, message in (("plain", "問題なし"), ("state", "要確認 1 組")):
+            r = self.run_script("smarthamlog_lotw_upload.py", "-p", self.table, src, "-o", "l",
+                                "--tqsl-config", config, "--cnty-format", fmt)
+            self.assertIn(message, r.stderr)
+
+    @unittest.skipIf(os.name == "nt", "偽TQSLはPOSIXのみ")
+    def test_tqsl_output_in_another_encoding(self):
+        fake = self.write("tqsl", "#!/bin/sh\nprintf '\\203\\377'\nexit 0\n")
+        fake.chmod(0o755)
+        self.run_script("smarthamlog_lotw_upload.py", self.adif("in.adi", qso("JA1AAA")), "-o", "l",
+                        "--upload", "--tqsl", fake, "--tqsl-config", "none")
+
+    def test_build_pota_ref_two_parks_and_border(self):
+        parks = self.write("parks.json", """{"JP-9003": {"locdesc": "JP-KN", "lat": 35, "lon": 139},
+            "JP-9005": {"locdesc": "JP-GM,JP-NN", "lat": 36, "lon": 138}}""")
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9001,JP-9003"),
+                        qso("JA1BBB", MY_POTA_REF="JP-9005"))
+        self.run_script("build_pota_ref_csv.py", "-i", src, "-o", self.table,
+                        "--parks-json", parks, "--no-muni")
+        added = [(r["JARLエリア番号"], r["公園REF番号"], r["JP都道府県名"][:5])
+                 for r in self.rows("POTA-REF.csv") if r["公園REF番号"] > "JP-9002"]
+        self.assertEqual(added, [("1", "JP-9003", "JP-KN"), ("1", "JP-9005", "JP-GM")])
+
+    def test_build_pota_ref_does_not_copy_jcc_across_prefectures(self):
+        m = load("build_pota_ref_csv.py")
+        parks = {"JP-9005": {"locdesc": "JP-KN,JP-TK", "lat": 1, "lon": 1}}
+        muni = {"JP-9005": {"muni": "神奈川県架空市", "jarl": "JCC1101"}}
+        areas = m.load_jarl_area_mapping_static()
+        for rows in (m.build_new_rows({("1", "JP-9005")}, parks, areas, muni, quiet=True),
+                     m.build_full_rows(parks, areas, muni, quiet=True)):
+            self.assertEqual([r[2:] for r in rows], [["JP-KN(神奈川県)", "神奈川県架空市", "JCC1101"],
+                                                     ["JP-TK(東京都)", "", ""]])
+
+    def test_build_pota_ref_retries_failed_lookup(self):
+        m = load("build_pota_ref_csv.py")
+        m.GSI_REQUEST_INTERVAL_SEC = 0
+        m.query_gsi_muni_cd = lambda *a, **k: "14999"
+        cache = {"JP-9003": {"muni": None, "jarl": None}}   # 前回の通信失敗の記録
+        m.resolve_all_municipalities(["JP-9003"], {"JP-9003": {"lat": 1, "lon": 1}}, cache,
+                                     {"14999": "神奈川県架空市"}, {"14999": "JCC1101"}, quiet=True)
+        self.assertEqual(cache["JP-9003"]["jarl"], "JCC1101")
+
+    def test_build_pota_ref_update_keeps_original(self):
+        parks = self.write("parks.json", '{"JP-9003": {"locdesc": "JP-KN", "lat": 35, "lon": 139}}')
+        args = ["-s", "JA1ZZZ", "-u", "--parks-json", parks, "--no-muni", "-o", self.table]
+        original = qso("JA1AAA", station="", QTH="長野県", MY_POTA_REF="JP-9003").encode().replace(b"\n", b"\r\n")
+        src = self.dir / "u.adi"
+        src.write_bytes(original)
+        self.run_script("build_pota_ref_csv.py", "-i", src, *args, "--dry-run")
+        self.assertEqual(src.read_bytes(), original, "--dry-run は書き込まない")
+        self.run_script("build_pota_ref_csv.py", "-i", src, *args)
+        self.assertEqual((self.dir / "u.adi.bak").read_bytes(), original)
+        self.assertEqual(self.records("u.adi")[0]["STATION_CALLSIGN"], "JA1ZZZ/1")
+        sjis = original.decode().encode("cp932")
+        src.write_bytes(sjis)
+        self.run_script("build_pota_ref_csv.py", "-i", src, *args)
+        self.assertEqual(src.read_bytes(), sjis, "UTF-8でないファイルは壊さず見送る")
 
     def test_split(self):
         self.fill()
@@ -227,6 +380,32 @@ class TestQslCards(Case):
         self.assertNotIn("MY_POTA_REF", out[1])
         self.assertNotIn("APP_CQRLOG_PROFILE", out[1])
 
+    def test_leftover_stations_are_reported(self):
+        """同じ出力先を使い回すと、前回の局がラベルに混ざる"""
+        for name in ("build_qsl_cards.py", "polo_build_qsl_cards.py"):
+            with self.subTest(name):
+                out = name[:4]
+                self.run_script(name, self.adif("a.adi", qso("JA1AAA")), "-o", out)
+                b = self.adif("b.adi", qso("JA1BBB"))
+                self.assertIn("JA1AAA.csv", self.run_script(name, b, "-o", out).stderr)
+                self.assertTrue((self.dir / out / "detail/JA1AAA.csv").exists(), "勝手に消さない")
+                self.assertEqual(self.run_script(name, b, "-o", out, "--clean").stderr, "")
+                self.assertEqual([p.name for p in (self.dir / out / "detail").iterdir()], ["JA1BBB.csv"])
+
+    def test_build_reads_stdin(self):
+        src = self.adif("in.adi", qso("JA1AAA"))
+        with open(src, "rb") as f:
+            subprocess.run([sys.executable, str(ROOT / "build_qsl_cards.py"), "-", "--csv", "-o", "o"],
+                           cwd=self.dir, env=ENV, stdin=f, capture_output=True, check=True)
+        self.assertEqual(self.rows("o/qsl_cards.csv")[0]["CALL"], "JA1AAA")
+
+    def test_exclude_file_with_bom(self):
+        src = self.adif("in.adi", qso("JA1AAA"), qso("JA1BBB"))
+        self.run_script("build_qsl_cards.py", src, "--csv", "-o", "o")
+        exclude = self.write("ex.txt", "\ufeffJA1AAA\n")   # Windowsのメモ帳で保存した場合
+        self.run_script("pivot_qso_for_glabels.py", "o/detail", "-o", "l.csv", "--exclude-file", exclude)
+        self.assertEqual([r["CALL1"] for r in self.rows("l.csv")], ["JA1BBB"])
+
     def test_label_csv_pipeline(self):
         """ADIF → 局ごとCSV → 5QSO/ラベルのCSV"""
         src = self.adif("in.adi",
@@ -275,7 +454,47 @@ class TestQslCards(Case):
                          ("JA1ZZZ/1", "JP-9001 架空公園", "JCC1101"))
 
 
+class TestCalls(Case):
+    CASES = {"JA1AAA": "JA1AAA", "ja1aaa/1": "JA1AAA", "JA1AAA/QRP": "JA1AAA", "HL1/JA1AAA": "JA1AAA",
+             "HL3/NZ4E": "NZ4E", "JA1AAA/HL1": "JA1AAA", "KH0/7K1AAA": "7K1AAA", "7K1AAA/1": "7K1AAA",
+             "VK9X/JA1AAA": "JA1AAA", "JA1AAA/VK9X": "JA1AAA", "F/JA1AAA/P": "JA1AAA",
+             "8J1TEST/1": "8J1TEST", "DL/8N100A": "8N100A", "3D2/JA1AAA": "JA1AAA"}
+
+    def test_every_script_agrees_on_the_base_call(self):
+        jarl = load("check_jarl_membership.py")
+        funcs = {"build": load("build_qsl_cards.py").base_call,
+                 "polo_build": load("polo_build_qsl_cards.py").base_call,
+                 "pivot": load("pivot_qso_for_glabels.py").normalize_call, "jarl": jarl.base_call}
+        for name, func in funcs.items():
+            for call, expected in self.CASES.items():
+                with self.subTest(name, call=call):
+                    self.assertEqual(func(call), expected)
+
+
 class TestJarl(Case):
+    def test_retry_success_is_ok(self):
+        """1回失敗して再試行で成功した非会員局が、除外リストから漏れない"""
+        m = load("check_jarl_membership.py")
+        class Error(Exception):
+            pass
+        m.TimeoutException = m.WebDriverException = Error
+        class Driver:
+            def get(self, url): pass
+            def quit(self): pass
+        m.build_driver = lambda *a: Driver()
+        m.time = type("T", (), {"sleep": staticmethod(lambda s: None)})
+        answers = [Error(), "×"]
+        def search(driver, call):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        m.search_one = search
+        with contextlib.redirect_stderr(io.StringIO()):
+            res = m.worker(1, ["JA1AAA"], True, None, 0, 2, False, 1, 1, threading.Lock(), {"done": 0})
+        self.assertEqual(res, [("JA1AAA", "×", "OK")])
+        self.assertIn("JA1AAA", m.build_exclude_lines(res, "x"))
+
     HTML = ("<div class='date'>2026年1月 現在</div><span class='callsign'>JA1AAA</span>"
             "<span class='callsign'>&nbsp;</span><span class='callsign'>JA1BBB</span>")
 
@@ -300,9 +519,21 @@ class TestJarl(Case):
         self.assertTrue(text.startswith("# 既存\nJA1AAA\n"))
         self.assertEqual((text.count("JA1AAA"), text.count("JA1BBB")), (1, 1))
 
-    @unittest.expectedFailure
-    def test_known_issue_dx_prefix(self):
-        # 既知の問題: HL1/JA1AAA を "HL1" として検索する。qsl_cards.csv のCALL列なら影響なし
+    def test_crashed_worker_keeps_its_calls(self):
+        m = load("check_jarl_membership.py")
+        m._require_selenium = lambda: None
+        def crash(*a):
+            raise RuntimeError("x")
+        m.worker = crash
+        calls = self.write("calls.txt", "JA1AAA\nJA1BBB\n")
+        with mock.patch.object(sys, "argv", ["x", str(calls), "-o", str(self.dir / "o.csv")]), \
+                contextlib.redirect_stderr(io.StringIO()):
+            m.main()
+        with open(self.dir / "o.csv", encoding="utf-8-sig") as fp:
+            self.assertEqual([(r["CALL"], r["STATUS"][:5]) for r in csv.DictReader(fp)],
+                             [("JA1AAA", "ERROR"), ("JA1BBB", "ERROR")])
+
+    def test_dx_prefix(self):
         calls = self.write("calls.txt", "HL1/JA1AAA\n")
         self.assertEqual(load("check_jarl_membership.py").load_callsigns(calls, None), ["JA1AAA"])
 
@@ -310,9 +541,15 @@ class TestJarl(Case):
 class TestUtilities(Case):
     def test_find_non_ja(self):
         self.run_script("find_non_ja_calls.py", "--test")
-        for name in ("JA1AAA.csv", "7K1AAA.csv", "KA6ZZZ.csv"):
+        for name in ("JA1AAA.csv", "7K1AAA.csv", "KA6ZZZ.csv", "8N3TESTA.5.csv", "8J100A.csv"):
             self.write(name, "")
         self.assertEqual(self.run_script("find_non_ja_calls.py", self.dir, "-c").stdout.split(), ["KA6ZZZ"])
+
+    def test_extract_fd_6dn_uppercase(self):
+        src = self.write("in.adi", qso("JA1AAA", "0000", "20260801", "").replace("<eor>", "<EOR>"))
+        self.run_script("extract_fd_6dn.py", src)
+        found = self.records("filterd-FD.adif")
+        self.assertEqual([(r.get("CALL"), r.get("MY_CNTY")) for r in found], [("JA1AAA", "100123")])
 
     def test_extract_fd_6dn(self):
         lines = [qso("JA1AAA", "0000", "20260801", ""), qso("JA1BBB", "0000", "20260704", ""),

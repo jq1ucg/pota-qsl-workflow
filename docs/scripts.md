@@ -13,8 +13,8 @@
   `MY_POTA_REF`: feed it Smart HAMLOG logs after a dry run of
   `smarthamlog_lotw_upload.py`, not the raw export.
 - **`polo-lotw-fill.py`** — looks up `MY_POTA_REF` in `POTA-REF.csv`, fills
-  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL. Open issue: its
-  `MY_CNTY` format is rejected by TQSL 2.8.6, see `lotw-tqsl.md`.
+  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL. Row for a
+  park with several rows: `(JP-XX)` in `COMMENT`, `-c`, own `/n` area, first row.
 - **`split_adif_by_station_callsign.py`** — splits that output per
   `STATION_CALLSIGN` (`JL1ICY/1`, `JL1ICY/2`) into
   `YYYYMMDD-STATION_CALLSIGN_lotw.adif` (run date, `/` → `-`).
@@ -27,8 +27,8 @@
   repeated mid-file, CQRLOG banner lines and `APP_CQRLOG_PROFILE`; adds
   `MY_POTA_REF` from `MY_SIG`=`POTA` + `MY_SIG_INFO` (own park; `SIG_INFO` is
   the other station's on P2P); starts each record with `QSO_DATE`, `TIME_ON`,
-  `CALL` and moves tags that preceded `QSO_DATE` to the end. Write with `-o`:
-  `build_qsl_cards.py` cannot read stdin.
+  `CALL` and moves tags that preceded `QSO_DATE` to the end. `build_qsl_cards.py -`
+  reads it from stdin.
 - **`build_qsl_cards.py`**, **`polo_build_qsl_cards.py`** — one ADIF + CSV per
   contacted station, treating `JQ1UCG/1` and `HL1/JK1MGC` as the base call.
   Writes `output/qsl_cards.csv` (row per station) and
@@ -36,6 +36,8 @@
   `polo-lotw-fill.py` output. `build_qsl_cards.py` sets `QSO_COMMENT` to
   `JQ1UCG/1 MY POTA ACT REF# JP-1306`; `#POTA番号なし` in its log only means
   the source `COMMENT` has no `JP-`, not that the park ref is missing.
+  Stations left in `detail/` by an earlier run would get labels: both scripts warn,
+  `--clean` deletes them.
 - **`check_jarl_membership.py`** — finds non-members on the JARL search site
   (Selenium, parallel headless Chrome); `-f` also does the next script's job.
 - **`fetch_jarl_noqsl.py`** — JARL's "no QSL wanted" list, formatted for
