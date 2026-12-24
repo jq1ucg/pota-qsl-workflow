@@ -15,8 +15,7 @@
 - Invented QSOs only. Never commit real logs: they hold other people's data.
 - Known, unfixed bugs are `expectedFailure` tests named `test_known_issue_*`.
   Once fixed the run reports "unexpected success": remove the decorator.
-  Now: `polo-lotw-fill.py` `MY_CNTY` format; `extract_fd_6dn.py` writes
-  `<my_cnty:8>` for a 9-byte value.
+  Now: none.
 - `CHANGELOG_GAP` in `test_repo_rules.py`: `polo-merge-adif.py` lacks its 1.1.0
   entry; add it at the next change and drop the exception.
 

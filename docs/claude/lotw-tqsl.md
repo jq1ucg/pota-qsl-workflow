@@ -17,7 +17,8 @@ They are updated by hand, so check the version printed in a pasted log first.
   `config.xml` (`/usr/local/share/TrustedQSL/`), `JA_PREFECTURE` is 2 digits
   (JCC numbering: 09 Nagano, 10 Tokyo, 16 Gunma) and `JA_CITY_GUN_KU` lists codes
   per prefecture (`0908`, `09015`, `100120`). The script pre-checks against it.
-- OPEN ISSUE: `polo-lotw-fill.py` still writes `09,0908`, which this TQSL rejects.
+- `polo-lotw-fill.py` before 1.3.0 wrote `09,0908`: re-run with `--overwrite`.
+- OPEN ISSUE: `rumlogng-merge-adif.py -sc` still writes `10,100108`.
 - Parks differ in JCC but share one Station Location, so TQSL needs `-f update`
   (script default) to let ADIF values win.
 

@@ -38,7 +38,7 @@ def add_fd_tags(line):
     tags = [
         '<station_callsign:8>JL1ICY/1',
         '<my_state:2>10',
-        '<my_cnty:8>10,100123',
+        '<my_cnty:6>100123',
         '<jccjcgaja:9>JCC100123'
     ]
     
@@ -55,7 +55,7 @@ def add_six_tags(line):
     tags = [
         '<station_callsign:8>JL1ICY/1',
         '<my_state:2>12',
-        '<my_cnty:7>12,1224',
+        '<my_cnty:4>1224',
         '<jccjcgaja:7>JCC1224'
     ]
     
@@ -108,8 +108,8 @@ def main():
             f.write(add_six_tags(line))
     
     # 結果表示
-    print(f"✓ {fd_out}: {len(fd_lines)} QSO (10,100123,JCC100123)")
-    print(f"✓ {six_out}: {len(six_lines)} QSO (12,1224,JCC1224)")
+    print(f"✓ {fd_out}: {len(fd_lines)} QSO (10/100123,JCC100123)")
+    print(f"✓ {six_out}: {len(six_lines)} QSO (12/1224,JCC1224)")
 
 if __name__ == "__main__":
     main()

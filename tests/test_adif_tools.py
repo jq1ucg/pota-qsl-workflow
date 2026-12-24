@@ -54,10 +54,12 @@ class LotwFill(ScriptCase):
         self.assertEqual((recs[0]["MY_STATE"], recs[0]["JCCJCGAJA"]), ("09", "JCG09015"))
         self.assertNotIn("MY_STATE", recs[1])
 
-    @unittest.expectedFailure
-    def test_known_issue_cnty_format(self):
-        """既知の問題: 今は '09,09015' を書き、TQSL 2.8.6 が受け付けない(docs/claude/lotw-tqsl.md)"""
+    def test_cnty_is_plain_code(self):
+        """'09,09015' の形はTQSL 2.8.6 が受け付けない。旧版の出力も --overwrite で直ること"""
         recs, _ = self.fill(qso(MY_POTA_REF="JP-1338"))
+        self.assertEqual(recs[0]["MY_CNTY"], "09015")
+        old = qso(MY_POTA_REF="JP-1338", MY_STATE="09", MY_CNTY="09,09015")
+        recs, _ = self.fill(old, args=["--overwrite"])
         self.assertEqual(recs[0]["MY_CNTY"], "09015")
 
     def test_cross_border_choice_priority(self):
@@ -99,12 +101,13 @@ class FdSix(ScriptCase):
         fd, six = self.extract()
         self.assertEqual([[r["QSO_DATE"] for r in x] for x in (fd, six)],
                          [["20260801"], ["20260704"]])
-        self.assertEqual(six[0]["MY_CNTY"], "12,1224")
 
-    @unittest.expectedFailure
-    def test_known_issue_fd_cnty_length(self):
-        """既知の問題: 9バイトの値に <my_cnty:8> と書くため末尾1桁が欠けて読まれる"""
-        self.assertEqual(self.extract()[0][0]["MY_CNTY"], "10,100123")
+    def test_added_tags_read_back_whole(self):
+        """長さの指定が値と合わず、MY_CNTYの末尾が欠けていたことがある"""
+        tags = ("STATION_CALLSIGN", "MY_STATE", "MY_CNTY", "JCCJCGAJA")
+        fd, six = self.extract()
+        self.assertEqual([fd[0][t] for t in tags], ["JL1ICY/1", "10", "100123", "JCC100123"])
+        self.assertEqual([six[0][t] for t in tags], ["JL1ICY/1", "12", "1224", "JCC1224"])
 
 
 class PotaRef(ScriptCase):

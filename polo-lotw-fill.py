@@ -10,8 +10,8 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
 
   MY_STATE   : POTA-REF.csvの該当行「JCC/JCG/AJA」列の数字部分の先頭2桁
                例: JCC2103 -> "21"
-  MY_CNTY    : "<MY_STATE>,<JCC/JCG/AJAの数字部分全体>"
-               例: JCC2105 -> "21,2105"
+  MY_CNTY    : JCC/JCG/AJAの数字部分全体(県番号の前置きは付けない)
+               例: JCC2105 -> "2105"
   jccjcgaja  : POTA-REF.csvの該当行「JCC/JCG/AJA」列の値をそのまま付与
                例: JCC2105 -> "JCC2105"
                (該当行にJCC/JCG/AJA情報が無い(空欄)場合は付与しない)
@@ -46,6 +46,9 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.3.0  MY_CNTYを "21,2105" 形式から "2105" 形式に変更。旧形式はTQSL 2.8.6が
+         「'US County State' の値が正しくありません」として拒否するため。
+         旧版で処理済みのADIFは --overwrite を付けて再処理すると直る。
   1.2.0  --jarl-field(default: jccjcgaja)タグが無い場合に、POTA-REF.csvの
          JCC/JCG/AJA列の値をそのまま付与する処理を追加。--overwrite指定時は
          既存タグも上書き対象に含める。該当行にJCC/JCG/AJA情報が無い場合は
@@ -62,7 +65,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -299,7 +302,7 @@ def main():
 
         digits = digits_only(entry["jarl"])
         my_state = digits[:2]
-        my_cnty = f"{my_state},{digits}"
+        my_cnty = digits
 
         new_record = record
         has_state = bool(MY_STATE_TAG_RE.search(record))

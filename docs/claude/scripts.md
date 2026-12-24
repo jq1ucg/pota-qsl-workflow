@@ -12,7 +12,7 @@ Options and history live in each script's docstring; this is only the map.
    Reads `MY_POTA_REF`, so feed Smart HAMLOG logs only after normalizing them
    with `smarthamlog_lotw_upload.py` (dry-run output).
 4. `polo-lotw-fill.py` — fills `MY_STATE`, `MY_CNTY`, JCC tag from
-   `POTA-REF.csv`. Known issue: `MY_CNTY` format, see `lotw-tqsl.md`.
+   `POTA-REF.csv`. `MY_CNTY` is the plain code since 1.3.0.
 5. `split_adif_by_station_callsign.py` — splits (4)'s output per station:
    `YYYYMMDD-CALL-n_lotw.adif`.
 6. `build_qsl_cards.py` / `polo_build_qsl_cards.py` (for (4)'s output) — one
