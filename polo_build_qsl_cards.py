@@ -65,6 +65,8 @@ build_qsl_cards.py との違い:
   QSO_COMMENT,JCCJCGAJA (pivot_qso_for_glabels.pyのデフォルト列順と同一)。
 
 CHANGELOG:
+    1.3.2 (2026-12-25) HL1/7K4XYZ のように、数字で始まるJAコールサイン(7J〜7N,
+         8J〜8N)が後ろに付く場合、HL1 を局名と誤判定する不具合を修正。
     1.3.1 (2026-08-17) -L/--excerpt-commentの抜粋結果で、末尾が" !"のように
          "!"の直前に空白がある場合はそれを詰めるよう修正
          (例: "TNX QSO es POTA JP-1805 ACT !" -> "TNX QSO es POTA JP-1805 ACT!")。
@@ -94,7 +96,7 @@ CHANGELOG:
          にのみ対応。それ以外のロジックは変更なし。
 """
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"
 
 import argparse
 import csv
@@ -237,6 +239,7 @@ def resolve_station_callsign(fields, station_callsign_base, park_info, code_to_a
         warnings.append(f"{label}: station_callsignタグもmy_pota_refタグも無いため補完できません")
         return ""
 
+    ref = ref.split(",")[0].strip()  # 複数公園の場合は先頭を使う
     info = (park_info or {}).get(ref)
     if info is None:
         warnings.append(f"{label}: 公園REF {ref} がpota.app APIに見つからないためSTATION_CALLSIGNを補完できません")
@@ -336,11 +339,11 @@ def parse_fields(record):
     return fields
 
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・8Jのような数字+英字) + 数字1桁 + 英字1〜4文字
 # (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
 #  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
 #  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z])[0-9][A-Z]{1,4}$")
 
 
 def base_call(call):

@@ -95,9 +95,16 @@ CHANGELOG:
           をセットにした軽量な内部リトライ(最大6回・0.3秒間隔)を追加した。
           実機検証: 20件検索で修正前は4件失敗(全てStaleElementReference)、
           修正後は20件全て成功(0件失敗)を確認済み。
+    1.2.2 (2026-12-25)
+        - 【重要・不具合修正】再試行で検索に成功しても STATUS が ERROR のまま残り、
+          転送不可局が除外リスト(--exclude-output/--merge-into)から漏れる不具合を修正。
+        - HL1/JK1MGC のような海外プレフィックス付きで HL1 を検索していた不具合を修正
+          (本来のコールサイン JK1MGC を検索する)。
+        - ワーカーが異常終了したとき、担当分が結果CSVから黙って消える不具合を修正
+          (ERRORとして記録する)。
 """
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 
 import argparse
 import csv
@@ -226,6 +233,18 @@ def run_fetch_noqsl(args) -> None:
 # --- fetch_jarl_noqsl.py 由来ここまで ---
 
 
+# 「本来のコールサインらしい形式」(build_qsl_cards.py の base_call() と同じ規則)
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z])[0-9][A-Z]{1,4}$")
+
+
+def base_call(call: str) -> str:
+    """JA1AAA/1 -> JA1AAA、HL1/JK1MGC -> JK1MGC"""
+    parts = [p.strip() for p in call.strip().upper().split("/")]
+    if len(parts) > 1 and GENERIC_CALL_RE.match(parts[1]) and not GENERIC_CALL_RE.match(parts[0]):
+        return parts[1]
+    return parts[0]
+
+
 def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     text = path.read_text(encoding="utf-8-sig")
 
@@ -238,13 +257,13 @@ def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     else:
         calls = [line.strip() for line in text.splitlines()]
 
-    # 空行除去、ポータブルサフィックス除去(先頭の本来コールサイン部分のみ使用)、重複除去(順序維持)
+    # 空行除去、ポータブル表記の除去(本来のコールサインのみ使用)、重複除去(順序維持)
     seen = set()
     result = []
     for c in calls:
         if not c:
             continue
-        base = c.split("/")[0].strip().upper()
+        base = base_call(c)
         if base and base not in seen:
             seen.add(base)
             result.append(base)
@@ -339,6 +358,7 @@ def worker(worker_id: int, calls: list[str], headless: bool, chromedriver_path: 
             for attempt in range(1, retries + 2):
                 try:
                     text = search_one(driver, call)
+                    status = "OK"  # 再試行で成功した場合に前回のERRORを残さない
                     break
                 except (TimeoutException, WebDriverException) as e:
                     status = f"ERROR({e.__class__.__name__})"
@@ -533,6 +553,8 @@ def main():
                 all_results.extend(res)
             except Exception as e:
                 print(f"エラー: ワーカー{worker_id + 1}が異常終了しました: {e}", file=sys.stderr)
+                all_results.extend((call, "", f"ERROR(Worker:{e.__class__.__name__})")
+                                   for call in chunks[worker_id])
 
     # 元の入力順に並べ直す
     order = {call: idx for idx, call in enumerate(calls)}

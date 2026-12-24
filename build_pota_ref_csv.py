@@ -114,6 +114,17 @@ jarl_area_pota_mapping.csv(JARLエリア番号↔都道府県↔POTA県コード
                         ADIFファイルへ実際にSTATION_CALLSIGNタグとして書き込めるように
                         した(-s/-iと同時指定が必須。ディレクトリ再帰検索は非対応)。
                         上書き前に元ファイルを<path>.bakへバックアップする。
+    1.9.0 (2026-12-25) 総点検による不具合修正。
+                        - 県境の公園で、運用エリアと異なる県の行(例: 0エリア運用の
+                          JP-0012に群馬県の行)を追加しないようにした。同じエリア内の
+                          複数県にまたがる場合、市区/郡名とJCC等は県が一致する行に
+                          だけ入れ、他の行は空欄にする(従来は全行に同じ市を記入)。
+                        - 市区町村の検索に失敗した結果をキャッシュし、以後ずっと空欄に
+                          なる不具合を修正(空の結果は次回再検索する)。JCC等が空欄の
+                          新規行は警告で知らせる。
+                        - MY_POTA_REFがカンマ区切り(複数公園)の場合に分割する。
+                        - -u で元ファイルとバックアップの両方が、UTF-8以外の文字や
+                          改行コードを失う不具合を修正。
 """
 
 import argparse
@@ -122,13 +133,14 @@ import csv
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 DEFAULT_JOBS = 10
 POTA_JP_PARKS_API_URL = "https://api.pota.app/program/parks/JP"
@@ -468,7 +480,7 @@ def query_gsi_muni_cd(lat, lon, verbose=False):
     try:
         with urllib.request.urlopen(url, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+    except (OSError, json.JSONDecodeError) as e:  # URLError/タイムアウト/切断を含む
         if verbose:
             print(f"[warn] GSI API問い合わせ失敗 lat={lat} lon={lon}: {e}", file=sys.stderr)
         return None
@@ -484,11 +496,11 @@ def resolve_all_municipalities(sorted_refs, park_info, cache, award_map, jarl_aw
     """キャッシュにない公園REFについて、GSI逆ジオコーディングAPIを並列(jobs並列)で問い合わせ、
     結果({"muni":都道府県+市区/郡名, "jarl":JCC/JCG/AJA番号})をcacheに書き込む。
     lat/lonが無い、またはpark_infoに無いものは cache[ref] = {"muni": None, "jarl": None} とする。
-    旧バージョンのキャッシュ(文字列やjarlキー欠落)は不完全とみなし再取得する。"""
+    旧バージョンのキャッシュ(文字列)や、検索失敗で空のままの項目は再取得する。"""
     to_query = []
     for ref in sorted_refs:
         entry = cache.get(ref)
-        if isinstance(entry, dict) and "muni" in entry and "jarl" in entry:
+        if isinstance(entry, dict) and entry.get("muni") and entry.get("jarl"):
             continue
         info = park_info.get(ref)
         if info is None or not info["lat"] or not info["lon"]:
@@ -527,8 +539,8 @@ def resolve_all_municipalities(sorted_refs, park_info, cache, award_map, jarl_aw
                 print(f"[progress] {done}/{total} {ref}: lat={lat} lon={lon} "
                       f"-> muniCd={muni_cd} -> {muni} / {jarl}", file=sys.stderr)
 
-STATION_CALLSIGN_RE = re.compile(r"<station_callsign:\d+>([^\s<]+)", re.IGNORECASE)
-MY_POTA_REF_RE = re.compile(r"<my_pota_ref:\d+>([^\s<]+)", re.IGNORECASE)
+STATION_CALLSIGN_RE = re.compile(r"<station_callsign:\d+(?::[^>]*)?>([^\s<]+)", re.IGNORECASE)
+MY_POTA_REF_RE = re.compile(r"<my_pota_ref:\d+(?::[^>]*)?>([^\s<]+)", re.IGNORECASE)
 
 
 # ---------------------------------------------------------------------------
@@ -579,7 +591,8 @@ def update_input_files_station_callsign(file_paths, station_callsign_base, park_
             warnings.append(f"{path}: ファイルが存在しないためスキップ")
             continue
         try:
-            with open(path, encoding="utf-8", errors="replace") as f:
+            # UTF-8以外のバイトや改行コードを保ったまま書き戻せるように読む
+            with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
                 text = f.read()
         except OSError as e:
             warnings.append(f"{path}: 読み込み失敗 ({e})")
@@ -606,7 +619,7 @@ def update_input_files_station_callsign(file_paths, station_callsign_base, park_
             if call_m or not ref_m:
                 continue  # 既にSTATION_CALLSIGNがある、またはMY_POTA_REFが無いレコードは対象外
 
-            ref = ref_m.group(1).strip().upper()
+            ref = ref_m.group(1).split(",")[0].strip().upper()
             info = (park_info or {}).get(ref)
             if info is None:
                 warnings.append(
@@ -649,14 +662,13 @@ def update_input_files_station_callsign(file_paths, station_callsign_base, park_
 
         backup_path = path + ".bak"
         try:
-            with open(backup_path, "w", encoding="utf-8") as bf:
-                bf.write(text)
+            shutil.copy2(path, backup_path)
         except OSError as e:
             warnings.append(f"{path}: バックアップ作成失敗のため書き込みを中止しました ({e})")
             continue
 
         new_text = header_full + "".join(segments)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(new_text)
         updated_total += updated_here
         if not quiet:
@@ -708,50 +720,49 @@ def extract_pairs_from_adif(adif_path, warnings, station_callsign_base=None,
         if not ref_m:
             continue  # POTA以外のQSOレコードは対象外(黙ってスキップ)
 
-        ref = ref_m.group(1).strip().upper()
-
-        if not call_m:
-            if station_callsign_base is None:
-                warnings.append(f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無いためスキップ")
-                continue
-
-            info = (park_info or {}).get(ref)
-            if info is None:
-                warnings.append(
-                    f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無く、"
-                    f"公園REF {ref} もpota.app APIに情報が無いため-s補完できずスキップ")
-                continue
-
-            codes = [c.strip() for c in (info.get("locdesc") or "").split(",") if c.strip()]
-            if not codes:
-                warnings.append(
-                    f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無く、"
-                    f"公園REF {ref} のPOTA県コードが不明なため-s補完できずスキップ")
-                continue
-
-            for code in codes:
-                area_pref = (code_to_area_pref or {}).get(code)
-                if area_pref is None:
-                    warnings.append(
-                        f"{adif_path} レコード{i}: POTA県コード{code}に対応するJARLエリア番号が"
-                        f"JARL_AREA_POTA_MAPPINGに見つからないため-s補完できずスキップ"
-                        f"(公園REF {ref})")
+        for ref in filter(None, (r.strip().upper() for r in ref_m.group(1).split(","))):
+            if not call_m:
+                if station_callsign_base is None:
+                    warnings.append(f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無いためスキップ")
                     continue
-                area, _pref = area_pref
-                synthesized = f"{station_callsign_base}/{area}"
-                warnings.append(
-                    f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無いため"
-                    f"-s指定により{synthesized}として補完(公園REF {ref}, POTA県コード{code})")
-                pairs.add((area, ref))
-            continue
 
-        area = area_from_station_callsign(call_m.group(1))
-        if area is None:
-            warnings.append(
-                f"{adif_path} レコード{i}: STATION_CALLSIGN='{call_m.group(1)}' から"
-                f"エリア番号を判定できないためスキップ")
-            continue
-        pairs.add((area, ref))
+                info = (park_info or {}).get(ref)
+                if info is None:
+                    warnings.append(
+                        f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無く、"
+                        f"公園REF {ref} もpota.app APIに情報が無いため-s補完できずスキップ")
+                    continue
+
+                codes = [c.strip() for c in (info.get("locdesc") or "").split(",") if c.strip()]
+                if not codes:
+                    warnings.append(
+                        f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無く、"
+                        f"公園REF {ref} のPOTA県コードが不明なため-s補完できずスキップ")
+                    continue
+
+                for code in codes:
+                    area_pref = (code_to_area_pref or {}).get(code)
+                    if area_pref is None:
+                        warnings.append(
+                            f"{adif_path} レコード{i}: POTA県コード{code}に対応するJARLエリア番号が"
+                            f"JARL_AREA_POTA_MAPPINGに見つからないため-s補完できずスキップ"
+                            f"(公園REF {ref})")
+                        continue
+                    area, _pref = area_pref
+                    synthesized = f"{station_callsign_base}/{area}"
+                    warnings.append(
+                        f"{adif_path} レコード{i}: STATION_CALLSIGNタグが無いため"
+                        f"-s指定により{synthesized}として補完(公園REF {ref}, POTA県コード{code})")
+                    pairs.add((area, ref))
+                continue
+
+            area = area_from_station_callsign(call_m.group(1))
+            if area is None:
+                warnings.append(
+                    f"{adif_path} レコード{i}: STATION_CALLSIGN='{call_m.group(1)}' から"
+                    f"エリア番号を判定できないためスキップ")
+                continue
+            pairs.add((area, ref))
     return pairs
 
 
@@ -877,10 +888,21 @@ def load_park_info_cached(cache_path, quiet=False):
 # 4. 新規行の組み立て
 # ---------------------------------------------------------------------------
 
+def muni_for_code(code, pref, codes, entry):
+    """県コードの行に入れる (市区/郡名, JCC等) を返す。座標は公園中心の1点だけなので、
+    複数県にまたがる公園では、その市が属する県の行にだけ入れる(他は空欄)。"""
+    muni, jarl = entry.get("muni") or "", entry.get("jarl") or ""
+    name = "東京都" if code == "JP-OG" else pref
+    if len(codes) > 1 and not muni.startswith(name):
+        return "", ""
+    return muni, jarl
+
+
 def build_new_rows(new_pairs, park_info, code_to_area_pref, muni_lookup, quiet=False):
     """新規に追加する (area, ref) ペアから出力行を組み立てる。
     match_pota_jarl_area.build_table() と同様に、公園が複数県にまたがる場合は
-    県コードごとに複数行を出力するが、JARLエリア番号はSTATION_CALLSIGN由来のものを使う。"""
+    県コードごとに複数行を出力する。JARLエリア番号はSTATION_CALLSIGN由来のものを使い、
+    そのエリアに属さない県の行は出力しない(1県も一致しなければ全県を出力)。"""
     rows = []
     missing_park_info = []
     for area, ref in sorted(new_pairs):
@@ -894,10 +916,9 @@ def build_new_rows(new_pairs, park_info, code_to_area_pref, muni_lookup, quiet=F
         if not codes:
             codes = ["?"]
         entry = muni_lookup.get(ref) or {}
-        muni = entry.get("muni") or ""
-        jarl = entry.get("jarl") or ""
-        for code in codes:
+        for code in [c for c in codes if code_to_area_pref.get(c, ("?",))[0] == area] or codes:
             _, pref = code_to_area_pref.get(code, ("?", code))
+            muni, jarl = muni_for_code(code, pref, codes, entry)
             pref_str = f"{code}({pref})"
             rows.append([area, ref, pref_str, muni, jarl])
 
@@ -921,10 +942,9 @@ def build_full_rows(park_info, code_to_area_pref, muni_lookup, quiet=False):
         if not codes:
             codes = ["?"]
         entry = muni_lookup.get(ref) or {}
-        muni = entry.get("muni") or ""
-        jarl = entry.get("jarl") or ""
         for code in codes:
             area, pref = code_to_area_pref.get(code, ("?", code))
+            muni, jarl = muni_for_code(code, pref, codes, entry)
             pref_str = f"{code}({pref})"
             rows.append([area, ref, pref_str, muni, jarl])
     if not quiet:
@@ -1143,6 +1163,9 @@ def main():
 
     if not quiet:
         print(f"[info] 追加行数: {len(new_rows)}", file=sys.stderr)
+        for r in new_rows:
+            if not r[4] and not args.no_muni:
+                print(f"[warn] JCC/JCG/AJAが空欄です。手で補ってください: {','.join(r)}", file=sys.stderr)
 
     if args.dry_run:
         writer = csv.writer(sys.stdout, lineterminator="\n")

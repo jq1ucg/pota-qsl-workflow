@@ -98,6 +98,12 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
+  1.8.0  入力に既にある "09,0908" 形式のMY_CNTYを、--cnty-format plain(既定)では
+         "0908" に直して出力する。事前チェックがこの形式を見逃す不具合を修正。
+         複数行ある公園の選択順を polo-lotw-fill.py 1.4.0 と統一(県マーカー、
+         -c/--choice、"/n" の順。1.4.0以降が必要)。
+         --sign-only で前回の .tq8 が残っていると、作成失敗を成功と誤判定する
+         不具合を修正。config.xmlが壊れている場合はチェックを省略して続行する。
   1.7.0  --cnty-formatの既定を plain に変更(MY_STATE=09, MY_CNTY=0908)。
          TQSL 2.8.6 の config.xml で JA_PREFECTURE は2桁の県番号、
          JA_CITY_GUN_KU は県番号ごと(dependency)の接頭辞なしコードと確認したため。
@@ -143,7 +149,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -268,6 +274,8 @@ def load_fill_module():
     spec = importlib.util.spec_from_file_location("polo_lotw_fill", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    if tuple(int(x) for x in mod.VERSION.split(".")) < (1, 4, 0):
+        sys.exit(f"[error] polo-lotw-fill.py は 1.4.0 以降が必要です(現在 {mod.VERSION}): {path}")
     return mod
 
 
@@ -326,14 +334,9 @@ def normalize_record(fields, args, ctx, label):
             w.append(f"[warn] {label}: 公園REF {park} がPOTA-REF.csvに見つかりません")
         else:
             mod = ctx["fill"]
-            # 同一公園が複数行ある場合、/n サフィックスとJARLエリア番号で絞り込む
-            m_area = re.search(r"/(\d)$", get(fields, "STATION_CALLSIGN").strip())
-            if len(cands) > 1 and m_area and park not in ctx["choices"]:
-                narrowed = [c for c in cands if c["area"] == m_area.group(1)]
-                if narrowed:
-                    cands = narrowed
             entry = mod.select_ref_entry(park, cands, get(fields, "COMMENT"),
-                                         ctx["choices"], label, w)
+                                         ctx["choices"], label, w,
+                                         get(fields, "STATION_CALLSIGN"))
             digits = mod.digits_only(entry["jarl"])
             if not digits:
                 st["jarl_missing"] += 1
@@ -349,6 +352,10 @@ def normalize_record(fields, args, ctx, label):
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
     elif ctx["ref_table"] is not None:
         st["no_pota_ref"] += 1
+
+    m = re.fullmatch(r"(\d{2}),(\1\d+)", get(fields, "MY_CNTY").strip())
+    if m and args.cnty_format == "plain":
+        set_field(fields, "MY_CNTY", m.group(2))
 
     return None
 
@@ -410,7 +417,11 @@ def load_ja_choices(path):
 def check_ja_locations(by_station, config_path):
     """MY_STATE/MY_CNTYの組がTQSLの選択肢に存在するか検査して警告を表示。
     戻り値: 不正な組の数"""
-    prefs, cities = load_ja_choices(config_path)
+    try:
+        prefs, cities = load_ja_choices(config_path)
+    except (OSError, SyntaxError) as e:  # ParseErrorはSyntaxErrorの派生
+        print(f"[warn] {config_path} を解析できません: {e}", file=sys.stderr)
+        prefs = cities = None
     if not prefs or not cities:
         print(f"[warn] {config_path} から JA_PREFECTURE/JA_CITY_GUN_KU を読めないため"
               f"事前チェックを省略します", file=sys.stderr)
@@ -421,7 +432,6 @@ def check_ja_locations(by_station, config_path):
             st, cn = get(f, "MY_STATE"), get(f, "MY_CNTY")
             if not st and not cn:
                 continue
-            cn = cn.split(",")[-1]
             if st not in prefs:
                 bad.setdefault((st, cn, "県"), set()).add(get(f, "MY_POTA_REF"))
             elif (st, cn) not in cities:
@@ -474,7 +484,8 @@ def run_tqsl(cmd, password, timeout):
     if password:
         full[1:1] = ["-p", password]
     try:
-        r = subprocess.run(full, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(full, capture_output=True, text=True, errors="replace",
+                           timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, "", f"タイムアウト({timeout}秒)"
     return r.returncode, r.stdout, r.stderr
@@ -638,6 +649,8 @@ def main():
         print(f"[tqsl] {station}: {n}件を{'署名' if args.sign_only else 'アップロード'}中 ...",
               file=sys.stderr)
         print(f"[tqsl] {mask_cmd(cmd)}", file=sys.stderr)
+        # 前回分の.tq8は消さず、更新されたかどうかで成否を判定する
+        before = tq8.stat().st_mtime_ns if tq8 and tq8.exists() else None
         rc, out, err = run_tqsl(cmd, password, args.timeout)
         log = out_dir / f"{adif_path.stem}.tqsl.log"
         log.write_text(f"cmd: {mask_cmd(cmd)}\nexit: {rc}\n--- stdout ---\n{out}\n"
@@ -656,13 +669,14 @@ def main():
             print(f"[warn] {station}: exit=8 署名対象QSOが0件でした"
                   f"{'(.tq8は作成されていません)' if args.sign_only else '(何もアップロードされていません)'}"
                   f"  (ログ: {log})\n"
-                  "       全QSOが『TQSLの署名済み記録との重複』か『証明書のQSO有効期間外』です。\n"
+                  "       全QSOが『TQSLの署名済み記録との重複』か『証明書のQSO有効期間外』、\n"
+                  "       または『QSOデータの誤り』(MY_STATE/MY_CNTY等)です。上のTQSLの出力を確認してください。\n"
                   "       - 過去に同じQSOを署名/アップロード済みなら --action all で再署名できます\n"
                   "         (LoTW側で重複は無視されます)\n"
                   "       - それでも0件なら、TQSLで当該局の証明書のQSO開始/終了日を確認してください",
                   file=sys.stderr)
         elif rc in TQSL_OK_CODES:
-            if args.sign_only and not tq8.exists():
+            if args.sign_only and (not tq8.exists() or tq8.stat().st_mtime_ns == before):
                 failed = True
                 print(f"[error] {station}: exit={rc} ですが {tq8} が作成されていません  (ログ: {log})",
                       file=sys.stderr)

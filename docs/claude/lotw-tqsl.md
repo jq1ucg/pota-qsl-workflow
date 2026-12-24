@@ -18,7 +18,7 @@ They are updated by hand, so check the version printed in a pasted log first.
   (JCC numbering: 09 Nagano, 10 Tokyo, 16 Gunma) and `JA_CITY_GUN_KU` lists codes
   per prefecture (`0908`, `09015`, `100120`). The script pre-checks against it.
 - `polo-lotw-fill.py` before 1.3.0 wrote `09,0908`: re-run with `--overwrite`.
-- OPEN ISSUE: `rumlogng-merge-adif.py -sc` still writes `10,100108`.
+- `rumlogng-merge-adif.py -sc` before 1.6.0 wrote `10,100108`: re-run with `-f`.
 - Parks differ in JCC but share one Station Location, so TQSL needs `-f update`
   (script default) to let ADIF values win.
 
@@ -42,7 +42,8 @@ times are UTC; records are not sorted.
 
 ## POTA-REF.csv
 - Area column = JARL area operated from (`/n`), not derived from the park.
-- One row per area for cross-border parks; the row is picked by `/n`.
+- Several rows for cross-border parks. Pick order (`select_ref_entry`): `(JP-XX)`
+  in COMMENT, `-c`, `/n`, else the first row with a warning.
   JP-0012: area 0 = JP-NN JCC0908, area 1 = JP-GM JCC1611.
 - Geocoded JCC comes from the park's center point and can be wrong for the actual
   site (it was for JP-0012, 0123, 1341): confirm with the user.

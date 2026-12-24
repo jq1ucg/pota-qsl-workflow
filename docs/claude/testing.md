@@ -8,7 +8,8 @@
   `qso()`, and a `parse()` kept independent of the scripts' own parsers.
 - `test_smarthamlog.py` (with `fixtures/fake_tqsl.py`), `test_adif_tools.py`,
   `test_qsl_cards.py`, `test_repo_rules.py` (versions, script index, guide
-  options, `POTA-REF.csv` format).
+  options, `POTA-REF.csv` format), `test_regressions.py` (one test per bug
+  found in the 2026-12 review).
 
 ## Rules
 - Bug fix: first write a test that fails, then fix.
@@ -16,8 +17,6 @@
 - Known, unfixed bugs are `expectedFailure` tests named `test_known_issue_*`.
   Once fixed the run reports "unexpected success": remove the decorator.
   Now: none.
-- `CHANGELOG_GAP` in `test_repo_rules.py`: `polo-merge-adif.py` lacks its 1.1.0
-  entry; add it at the next change and drop the exception.
 
 ## Not covered (the user must check)
 Real TQSL/LoTW behaviour (the fake only returns exit codes), live JARL / POTA /

@@ -8,7 +8,6 @@ from helpers import ROOT, ScriptCase
 
 SCRIPTS = sorted(p.name for p in ROOT.glob("*.py"))
 NO_VERSION = {"extract_fd_6dn.py", "sort_pivot_list.py"}  # 版番号を持たない既存スクリプト
-CHANGELOG_GAP = {"polo-merge-adif.py"}  # 1.1.0 の変更履歴が無い。次の変更時に解消して外す
 
 
 class Rules(ScriptCase):
@@ -18,7 +17,7 @@ class Rules(ScriptCase):
             m = re.search(r'^(?:VERSION|__version__)\s*=\s*"([^"]+)"', src, re.M)
             with self.subTest(script=name):
                 self.assertEqual(m is None, name in NO_VERSION)
-                if m and name not in CHANGELOG_GAP:
+                if m:
                     self.assertIn(m.group(1), ast.get_docstring(ast.parse(src)))
 
     def test_help_runs(self):

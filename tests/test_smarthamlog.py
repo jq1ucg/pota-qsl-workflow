@@ -1,11 +1,12 @@
 """smarthamlog_lotw_upload.py"""
 import json
 import os
+import subprocess
 import sys
 import unittest
 from datetime import date
 
-from helpers import FIXTURES, ScriptCase, adif, load, qso
+from helpers import FIXTURES, ROOT, ScriptCase, adif, load, qso
 
 SCRIPT = "smarthamlog_lotw_upload.py"
 
@@ -89,6 +90,21 @@ class Normalize(Base):
         self.assertIsNone(fix("abc", "40m")[0])
 
 
+class Review(Base):
+    def test_old_cnty_format_in_input_is_normalized(self):
+        self.go(shl(MY_STATE="09", MY_CNTY="09,0908"))
+        self.assertEqual(self.out()[0]["MY_CNTY"], "0908")
+
+    def test_precheck_reports_rejected_format(self):
+        r = self.go(shl(), args=["--cnty-format", "state"])
+        self.assertIn("TQSLの選択肢に無い市郡区", r.stderr)
+
+    def test_broken_config_does_not_stop(self):
+        bad = self.write("bad.xml", "<x")
+        r = self.go(shl(), args=["--tqsl-config", bad])
+        self.assertIn("事前チェックを省略", r.stderr)
+
+
 @unittest.skipIf(os.name == "nt", "代役のTQSLはPOSIXのシェルスクリプト")
 class Tqsl(Base):
     def setUp(self):
@@ -137,6 +153,22 @@ class Tqsl(Base):
 
     def test_missing_tq8_is_failure(self):
         self.tq("--sign-only", rc=2, FAKE_TQSL_NO_TQ8="1")
+
+    def test_stale_tq8_is_not_success(self):
+        self.tq("--sign-only")
+        old = next((self.tmp / "out").glob("*.tq8"))
+        self.tq("--sign-only", rc=2, FAKE_TQSL_NO_TQ8="1")
+        self.assertTrue(old.exists())  # 署名済みファイルは失わない
+
+    def test_old_fill_script_is_reported(self):
+        for n in ("smarthamlog_lotw_upload.py", "polo-lotw-fill.py"):
+            s = (ROOT / n).read_text(encoding="utf-8")
+            if n.startswith("polo"):
+                s = s.replace('VERSION = "1.4.0"', 'VERSION = "1.3.0"')
+            self.write(n, s)
+        r = subprocess.run([sys.executable, str(self.tmp / "smarthamlog_lotw_upload.py"),
+                            self.write("a.adi", adif(shl())), "-p", FIXTURES / "pota-ref.csv"], capture_output=True, text=True)
+        self.assertIn("1.4.0 以降が必要", r.stderr)
 
     def test_password_not_shown(self):
         for opts in (["--password-env", "PW"], ["--tqsl-extra=-p s3cret"]):

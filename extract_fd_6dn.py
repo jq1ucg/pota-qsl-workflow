@@ -18,19 +18,19 @@ SIX_END = "202607050600"    # 2026/07/05 06:00
 def extract_datetime(line):
     """QSOレコードから日時を抽出"""
     # 日付抽出
-    date_match = re.search(r'<qso_date:\d+>(\d{8})', line)
+    date_match = re.search(r'<qso_date:\d+(?::[^>]*)?>(\d{8})', line, re.IGNORECASE)
     date = date_match.group(1) if date_match else ""
     
     # 時刻抽出
-    time_match = re.search(r'<time_on:\d+>(\d{4})', line)
+    time_match = re.search(r'<time_on:\d+(?::[^>]*)?>(\d{4})', line, re.IGNORECASE)
     time = time_match.group(1)[:4] if time_match else "0000"
     
     return date + time
 
 def add_fd_tags(line):
     """FD側タグを付与"""
-    line = line.rstrip('\r\n')
-    if not line.endswith('<eor>'):
+    line = line.rstrip()
+    if not line.lower().endswith('<eor>'):
         return line + '\n'
     
     line = line[:-5]  # <eor> を削除
@@ -46,8 +46,8 @@ def add_fd_tags(line):
 
 def add_six_tags(line):
     """6DN側タグを付与"""
-    line = line.rstrip('\r\n')
-    if not line.endswith('<eor>'):
+    line = line.rstrip()
+    if not line.lower().endswith('<eor>'):
         return line + '\n'
     
     line = line[:-5]  # <eor> を削除
@@ -96,14 +96,14 @@ def main():
     # FD側ファイル出力
     fd_out = "filterd-FD.adif"
     with open(fd_out, "w", encoding="utf-8") as f:
-        f.write("Generated ADIF File\n<eor>\n")
+        f.write("Generated ADIF File\n<eoh>\n")
         for line in fd_lines:
             f.write(add_fd_tags(line))
     
     # 6DN側ファイル出力
     six_out = "filterd-6DN.adif"
     with open(six_out, "w", encoding="utf-8") as f:
-        f.write("Generated ADIF File\n<eor>\n")
+        f.write("Generated ADIF File\n<eoh>\n")
         for line in six_lines:
             f.write(add_six_tags(line))
     

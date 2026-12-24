@@ -28,6 +28,8 @@ QSLカード印刷用スクリプト
   python3 build_qsl_cards.py 入力.adif --csv       # CSV(サマリ+明細)のみ作成
 
 CHANGELOG:
+    1.02 (2026-12-25) HL1/7K4XYZ のように、数字で始まるJAコールサイン(7J〜7N,
+         8J〜8N)が後ろに付く場合、HL1 を局名と誤判定する不具合を修正。
     1.01 (2026-08-16) ADIFフィールド値の切り出しを文字数ベースから
          バイト数(UTF-8)ベースに修正。日本語などマルチバイト文字を
          含むフィールド(例: COMMENT)があると、文字数ベースのスライスでは
@@ -39,7 +41,7 @@ CHANGELOG:
          (pivot_qso_for_glabels.py の normalize_call() と同じロジック)。
 """
 
-__version__ = "1.01"
+__version__ = "1.02"
 
 import argparse
 import csv
@@ -102,11 +104,11 @@ def parse_fields(record):
     return fields
 
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・8Jのような数字+英字) + 数字1桁 + 英字1〜4文字
 # (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
 #  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
 #  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z])[0-9][A-Z]{1,4}$")
 
 
 def base_call(call):

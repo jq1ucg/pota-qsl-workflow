@@ -24,7 +24,8 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
 候補選択は add_station_jcc.py と同じ方式:
   1) COMMENTタグ中の "(JP-XX)"/"（JP-XX）" 表記の県マーカーで一致する行
   2) -c/--choice で指定された行番号(公園REFがCSV内で何番目に出現するか、1始まり)
-  3) どちらも無ければ先頭候補行を使用し、警告を出す
+  3) STATION_CALLSIGNの "/n" とJARLエリア番号が一致する行
+  4) 1行に絞れなければ残った候補の先頭行を使用し、警告を出す
 
 使い方:
   python3 polo-lotw-fill.py -p POTA-REF.csv input.adi > output.adi
@@ -46,6 +47,13 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.4.0  複数行ある公園REFを STATION_CALLSIGN の "/n" でも絞り込むようにした。
+         県マーカーに一致する行が複数ある場合、無警告で先頭行を使わず
+         -c/--choice、"/n" の順に絞り込み、決まらなければ警告する。
+         MY_POTA_REFがカンマ区切りの場合は先頭の公園REFで突合する。
+         JCC/JCG/AJAが空欄の公園で、空のMY_STATE/MY_CNTYを書き込む
+         (--overwriteでは既存値を消す)不具合を修正。
+         レコードが0件のとき余分な<eor>を出力する不具合を修正。
   1.3.0  MY_CNTYを "21,2105" 形式から "2105" 形式に変更。旧形式はTQSL 2.8.6が
          「'US County State' の値が正しくありません」として拒否するため。
          旧版で処理済みのADIFは --overwrite を付けて再処理すると直る。
@@ -65,12 +73,13 @@ import csv
 import re
 import sys
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
 COMMENT_RE = re.compile(r"<comment(?:s)?:(\d+)(?::[A-Za-z]+)?>", re.IGNORECASE)
 MY_STATE_TAG_RE = re.compile(r"<my_state:\d+(?::[A-Za-z]+)?>", re.IGNORECASE)
+STATION_TAG_RE = re.compile(r"<station_callsign:(\d+)(?::[A-Za-z]+)?>", re.IGNORECASE)
 MY_CNTY_TAG_RE = re.compile(r"<my_cnty:\d+(?::[A-Za-z]+)?>", re.IGNORECASE)
 PREF_MARKER_RE = re.compile(r"[\(（]([A-Za-z]{2}-[A-Za-z]{2})[\)）]")
 CODE_RE = re.compile(r'^[A-Za-z]+(\d+)$')
@@ -148,31 +157,45 @@ def describe_choices(choices, ref_table):
     return lines
 
 
-def select_ref_entry(park, candidates, comment, choices, qso_label, warnings):
-    """優先順位: 1) COMMENT中の"(JP-XX)"表記  2) -c/--choice  3) 先頭候補行(警告)"""
+def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, station=""):
+    """優先順位: 1) COMMENT中の"(JP-XX)"表記  2) -c/--choice
+    3) STATION_CALLSIGNの"/n"とエリア番号の一致  4) 残った候補の先頭行(警告)"""
     if len(candidates) == 1:
         return candidates[0]
 
+    pool = candidates
     m = PREF_MARKER_RE.search(comment)
     if m:
         marker = m.group(1).upper()
-        for c in candidates:
-            if c["pref_col"].upper().startswith(marker):
-                return c
-        warnings.append(f"[warn] {qso_label}: COMMENT中の県マーカー({marker})が候補行と一致しません")
+        matched = [c for c in candidates if c["pref_col"].upper().startswith(marker)]
+        if len(matched) == 1:
+            return matched[0]
+        if matched:
+            pool = matched
+        else:
+            warnings.append(f"[warn] {qso_label}: COMMENT中の県マーカー({marker})が候補行と一致しません")
 
     if park in choices:
         idx = choices[park]
-        if 1 <= idx <= len(candidates):
+        if not 1 <= idx <= len(candidates):
+            warnings.append(
+                f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため無視")
+        elif candidates[idx - 1] in pool:
             return candidates[idx - 1]
-        warnings.append(
-            f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため、先頭候補を使用")
-        return candidates[0]
+        else:
+            warnings.append(
+                f"[warn] {qso_label}: -c/--choiceの行{idx}がCOMMENT中の県マーカーと食い違うため、マーカーを優先")
+
+    m = re.search(r"/(\d)(?:/|$)", station.strip())
+    if m:
+        pool = [c for c in pool if c["area"] == m.group(1)] or pool
+        if len(pool) == 1:
+            return pool[0]
 
     warnings.append(
-        f"[warn] {qso_label}: 複数県にまたがる公園でCOMMENTに県マーカーが無く、"
-        f"-c/--choiceの指定も無いため、先頭候補を使用")
-    return candidates[0]
+        f"[warn] {qso_label}: 公園REF {park} の候補を1行に絞れないため、先頭候補を使用 "
+        f"({pool[0]['muni_col']} {pool[0]['jarl']})。-c/--choiceで指定できます")
+    return pool[0]
 
 
 def list_ambiguous_parks(ref_table):
@@ -289,6 +312,10 @@ def main():
         byte_len = int(m.group(1))
         start = m.end()
         park = record[start:].encode("utf-8")[:byte_len].decode("utf-8", errors="replace").strip().upper()
+        if "," in park:
+            first = park.split(",")[0].strip()
+            warnings.append(f"[warn] レコード{idx}: 複数の公園REF({park})。突合には先頭({first})を使用")
+            park = first
 
         candidates = ref_table.get(park)
         if not candidates:
@@ -297,12 +324,22 @@ def main():
             out_records.append(record)
             continue
 
+        station_m = STATION_TAG_RE.search(record)
+        station = record[station_m.end():][:int(station_m.group(1))] if station_m else ""
         qso_label = f"レコード{idx}(POTA {park})"
-        entry = select_ref_entry(park, candidates, comment, choices, qso_label, warnings)
+        entry = select_ref_entry(park, candidates, comment, choices, qso_label, warnings, station)
 
         digits = digits_only(entry["jarl"])
         my_state = digits[:2]
         my_cnty = digits
+
+        if not digits:
+            stats["jarl_missing"] += 1
+            warnings.append(
+                f"[warn] {qso_label}: POTA-REF.csvにJCC/JCG/AJA情報が無いため"
+                f"MY_STATE/MY_CNTY/{args.jarl_field}タグを付与できません")
+            out_records.append(record)
+            continue
 
         new_record = record
         has_state = bool(MY_STATE_TAG_RE.search(record))
@@ -321,12 +358,7 @@ def main():
             stats["cnty_added"] += 1
 
         has_jarl = bool(jarl_tag_re.search(new_record))
-        if not entry["jarl"]:
-            stats["jarl_missing"] += 1
-            warnings.append(
-                f"[warn] {qso_label}: POTA-REF.csvにJCC/JCG/AJA情報が無いため"
-                f"{args.jarl_field}タグを付与できません")
-        elif has_jarl and not args.overwrite:
+        if has_jarl and not args.overwrite:
             pass
         else:
             new_record = replace_or_append_field(new_record, args.jarl_field, entry["jarl"], jarl_tag_re)
@@ -334,7 +366,7 @@ def main():
 
         out_records.append(new_record)
 
-    body_out = "<eor>".join(out_records) + "<eor>" + footer
+    body_out = "".join(r + "<eor>" for r in out_records) + footer
     result = header + body_out
 
     for w in warnings:

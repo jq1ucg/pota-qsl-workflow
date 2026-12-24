@@ -1,7 +1,7 @@
 # smarthamlog_lotw_upload.py 利用ガイド
 
 Smart HAMLOG が出力した ADIF を LoTW 用に整形し、TQSL の CLI で署名・アップロードする
-スクリプトです(v1.7.0 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
+スクリプトです(v1.8.0 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
 LoTW へ送る用途を想定しています。
 
 ## 1. 必要なもの
@@ -105,7 +105,7 @@ python3 smarthamlog_lotw_upload.py -p POTA-REF.csv ./adif-in/*.adi -o output --u
 | 公園番号が `MY_SIG_INFO`(`MY_SIG=POTA`)に入っている | `MY_POTA_REF` を補完 |
 | `MY_STATE` / `MY_CNTY` が無い | `POTA-REF.csv` と突合して付与(`MY_STATE=09`、`MY_CNTY=0908`) |
 | `FREQ` が不正(例: `7.005.5`) | `7.0055` に修正。直せない値や `BAND` と矛盾する値は削除 |
-| 公園が複数エリアに登録されている(例: JP-0012) | `/n` サフィックスと CSV のエリア列で行を選ぶ |
+| 公園が複数エリアに登録されている(例: JP-0012) | COMMENT の `(JP-XX)`、`-c/--choice`、`/n` とエリア列の順で行を選ぶ。決まらなければ警告して先頭行を使う |
 | QSO の順序がばらばら | `QSO_DATE` → `TIME_ON` 順にソート |
 | `STATION_CALLSIGN` が複数ある | 局ごとにファイルを分けて、それぞれ別々に署名・送信 |
 | 相手局の `SIG` / `SIG_INFO`(P2P) | そのまま残す(LoTW 側では無視される) |
@@ -144,13 +144,13 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 | 0 | 正常 |
 | 1 | 入力・整形エラー |
 | 2 | TQSL の実行エラー(アップロード失敗を含む) |
-| 3 | TQSL が署名対象QSOを0件と判断(重複または期間外) |
+| 3 | TQSL が署名対象QSOを0件と判断(重複・期間外・QSOデータの誤り) |
 
 ## 10. トラブルシューティング
 
 | 症状 | 原因と対処 |
 |---|---|
-| `署名対象QSOが0件`(終了コード3、TQSL は 8) | 重複(署名済み)か期間外。画面に出る TQSL の出力を確認する。重複なら `--action all` を付ける。期間外なら TQSL で証明書の QSO 開始/終了日を確認する |
+| `署名対象QSOが0件`(終了コード3、TQSL は 8) | 重複(署名済み)、期間外、または QSO データの誤り(`MY_STATE`/`MY_CNTY` など)。画面に出る TQSL の出力を確認する。重複なら `--action all` を付ける。期間外なら TQSL で証明書の QSO 開始/終了日を確認する |
 | 「局の所在地は QSO データの詳細と一致していない」 | `--location-mismatch update`(既定)で解消する。古い TQSL で `-f` が使えない場合は `none` にして、公園ごとに Station Location を用意する |
 | 「'US County State' の値として '09' ... 正しくありません」 | `MY_CNTY` が `09,0908` の形式になっている。`--cnty-format plain`(既定)を使う |
 | 「TQSLの選択肢に無い市郡区」の警告 | `POTA-REF.csv` の JCC が TQSL の選択肢に無い。TQSL の `config.xml` で値を確認して CSV を直す |
@@ -163,6 +163,7 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 
 - LoTW 上で D-STAR がどのモード区分(PHONE/DATA)に分類されるかは未確認です。
 - 動作確認は TQSL 2.8.6(Linux)で行いました。他のバージョンでは `-f` や `-a` の挙動が違う可能性があります。
+- `smarthamlog_lotw_upload.py` 1.8.0 には `polo-lotw-fill.py` 1.4.0 以降が必要です。2つを一緒に差し替えてください。
 - `polo-lotw-fill.py` は 1.3.0 から `MY_CNTY` を `0908` の形式で出力します。1.2.0 以前の出力(`09,0908`)は TQSL 2.8.6 で
   エラーになるため、`--overwrite` を付けて再処理してください。
 - 署名とアップロードの結果はTQSL側のログが正です。エラー時は `*.tqsl.log` を確認してください。

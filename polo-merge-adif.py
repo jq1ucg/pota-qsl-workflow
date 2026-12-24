@@ -2,8 +2,6 @@
 """
 polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFにマージする
 
-Version: 1.0.0
-
 使い方:
     python3 polo-merge-adif.py file1.adi file2.adi ... -o merged.adi
     python3 polo-merge-adif.py *.adi -o merged.adi --dedupe
@@ -21,6 +19,9 @@ Version: 1.0.0
     -qma           -a/-cの内容をCOMMENTSではなくQSLMSGタグに連結して記入する
     -qmr           -a/-cの内容をCOMMENTSではなくQSLMSGタグに書き換えて記入する(既存値を置換)
     --version      バージョン番号を表示して終了
+
+変更履歴:
+    1.1.0  リポジトリ登録時の版(1.0.0 からの変更点は記録が残っていない)
 """
 
 import argparse
