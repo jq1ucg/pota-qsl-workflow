@@ -57,6 +57,9 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
     --version               バージョン番号を表示して終了
 
 変更履歴:
+    1.3.1  除去対象タグ(<APP_CQRLOG_PROFILE>等)の値に日本語などのマルチ
+           バイト文字があると、後続のフィールドまで消える不具合を修正
+           (値の長さを文字数ではなくバイト数で数える)。
     1.3.0  レコード内タグの並べ替えに対応。QSO_DATE→TIME_ON→CALLの順で
            行を開始し、元々QSO_DATEより前にあったタグは行末(<eor>の
            直前)へ移動する。
@@ -73,7 +76,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
@@ -90,17 +93,16 @@ NOISE_LINE_SUBSTRINGS = (
 
 def remove_field(text: str, tag: str) -> str:
     """指定タグのフィールドを(値ごと)テキスト全体から除去する(全出現箇所)。
-    値はASCII前提でバイト長=文字数として扱う
-    (ADIF_VER/PROGRAMID/PROGRAMVERSIONはいずれもASCII値のため問題ない)。"""
-    pattern = re.compile(rf"<{re.escape(tag)}:(\d+)(?::[^>]*)?>", re.IGNORECASE)
-    out = text
-    while True:
-        m = pattern.search(out)
-        if not m:
-            break
-        val_end = m.end() + int(m.group(1))
-        out = out[:m.start()] + out[val_end:]
-    return out
+    値はADIFの仕様通りバイト長で切り出す(日本語等マルチバイト対応)。"""
+    pattern = re.compile(rf"<{re.escape(tag)}:(\d+)(?::[^>]*)?>".encode("utf-8"), re.IGNORECASE)
+    data = text.encode("utf-8")
+    out = []
+    pos = 0
+    while m := pattern.search(data, pos):
+        out.append(data[pos:m.start()])
+        pos = m.end() + int(m.group(1))
+    out.append(data[pos:])
+    return b"".join(out).decode("utf-8", errors="replace")
 
 
 def strip_noise_lines(text: str) -> str:

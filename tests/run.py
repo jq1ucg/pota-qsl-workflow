@@ -120,11 +120,7 @@ CASES = {
 
 # 既知の不具合: ケース名 -> (検査メッセージの一部, 説明)。直したらここから消す
 # (直ったのに残っていれば不合格になる)。
-KNOWN_ISSUES = {
-    "create-input-multibyte": ("他のフィールドの値が変わった",
-                               "APP_CQRLOG_PROFILEの値が日本語だと、次のフィールドまで消える"),
-    "extract-fd-6dn": ("my_cnty:8", "FD側my_cntyの宣言長8は、値(9文字)と合わない"),
-}
+KNOWN_ISSUES = {}
 
 TAG_RE = re.compile(rb"<(\w+)(?::(\d+)(?::[^>]*)?)?>")
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)

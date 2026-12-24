@@ -38,7 +38,7 @@ def add_fd_tags(line):
     tags = [
         '<station_callsign:8>JL1ICY/1',
         '<my_state:2>10',
-        '<my_cnty:8>10,100123',
+        '<my_cnty:9>10,100123',
         '<jccjcgaja:9>JCC100123'
     ]
     

@@ -13,6 +13,6 @@ ADIF Export converted by create-input-build_qsl_cards.py v{VERSION}
 <ADIF_VER:5>3.1.4
 <EOH>
 
-<QSO_DATE:8>20260801 <TIME_ON:4>0100 <CALL:6>JA1QRA <MODE:2>CW <eor>
+<QSO_DATE:8>20260801 <TIME_ON:4>0100 <CALL:6>JA1QRA <BAND:3>20m <MODE:2>CW <eor>
 
 
