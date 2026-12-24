@@ -19,7 +19,9 @@
   contacted station, treating `JQ1UCG/1` and `HL1/JK1MGC` as the base call.
   Writes `output/qsl_cards.csv` (row per station) and
   `output/detail/<CALL>.csv` (row per QSO). The `polo_` variant reads
-  `polo-lotw-fill.py` output.
+  `polo-lotw-fill.py` output. `build_qsl_cards.py` sets `QSO_COMMENT` to
+  `JQ1UCG/1 MY POTA ACT REF# JP-1306`; `#POTA番号なし` in its log only means
+  the source `COMMENT` has no `JP-`, not that the park ref is missing.
 - **`check_jarl_membership.py`** — finds non-members on the JARL search site
   (Selenium, parallel headless Chrome); `-f` also does the next script's job.
 - **`fetch_jarl_noqsl.py`** — JARL's "no QSL wanted" list, formatted for
@@ -34,3 +36,18 @@
   record per line; takes only the input file. Writes `filterd-FD.adif` and
   `filterd-6DN.adif` with fixed `STATION_CALLSIGN`/`MY_STATE`/`MY_CNTY`/
   `JCCJCGAJA` tags; periods and tags are constants in the script.
+
+## Label CSV from one ADIF
+
+```
+python3 build_qsl_cards.py IN.adif --csv -o WORK/output
+python3 pivot_qso_for_glabels.py WORK/output/detail/ -o OUT.csv --exclude-file EXCLUDE.txt
+```
+
+- Input for `check_jarl_membership.py`: the `CALL` column of
+  `WORK/output/qsl_cards.csv`, one call per line. It is not an exclude list:
+  passed to `--exclude-file` it removes every station.
+- `EXCLUDE.txt`: one call per line, `#` comments, `REGEX:` patterns. The user's
+  list also drops special event stations: `REGEX:^8[J-N][0-9][A-Z0-9]{1,6}$`.
+- ADIF tag names vary in case (`my_pota_ref`, `MY_POTA_REF`); search with `-i`.
+- Check: QSO count in = `QSO_COUNT` total, and no excluded call in the output.
