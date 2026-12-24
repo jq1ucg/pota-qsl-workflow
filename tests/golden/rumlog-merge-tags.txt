@@ -1,0 +1,56 @@
+$ rumlogng-merge-adif.py rumlog.adi -s JS1QSL/1 -sc 10,AJA100108 -o keep.adi
+[exit 0]
+--- stderr
+  読込: rumlog.adi (4件 / 採用4件)
+完了(v{VERSION}): 総レコード数 4 件 / 出力 4 件 / my_pota_refあり 3 件 / my_pota_refなし 1 件
+  STATION_CALLSIGN: 追加 3 件 / 上書き 0 件 / スキップ(既存のため) 1 件
+  MY_STATE: 追加 4 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+  MY_CNTY: 追加 4 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+  JCCJCGAJA: 追加 4 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+タグ付与合計: 追加 15 件 / 上書き 0 件 / スキップ 1 件 (-f未指定のため既存タグは上書きせずスキップ)
+[info] 出力ファイルに書き込み完了: keep.adi
+
+$ rumlogng-merge-adif.py rumlog.adi -s JS1QSL/1 -sc 10,AJA100108 -f -o force.adi
+[exit 0]
+--- stderr
+  読込: rumlog.adi (4件 / 採用4件)
+完了(v{VERSION}): 総レコード数 4 件 / 出力 4 件 / my_pota_refあり 3 件 / my_pota_refなし 1 件
+  STATION_CALLSIGN: 追加 3 件 / 上書き 1 件 / スキップ(既存のため) 0 件
+  MY_STATE: 追加 4 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+  MY_CNTY: 追加 4 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+  JCCJCGAJA: 追加 4 件 / 上書き 0 件 / スキップ(既存のため) 0 件
+タグ付与合計: 追加 15 件 / 上書き 1 件 / スキップ 0 件
+[info] 出力ファイルに書き込み完了: force.adi
+
+=== force.adi
+ADIF Export converted by rumlogng-merge-adif.py v{VERSION}
+<PROGRAMID:19>rumlogng-merge-adif
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<call:6>JA1QRA<qso_date:8>20260801<time_on:4>0300<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181<comment:12>交信感謝 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+<call:8>JG2QRI/2<qso_date:8>20260801<time_on:4>0301<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+<call:8>JG2QRI/2<qso_date:8>20260801<time_on:4>0301<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+<call:6>JH4QRJ<qso_date:8>20260801<time_on:4>0302<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+
+=== keep.adi
+ADIF Export converted by rumlogng-merge-adif.py v{VERSION}
+<PROGRAMID:19>rumlogng-merge-adif
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<call:6>JA1QRA<qso_date:8>20260801<time_on:4>0300<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181<station_callsign:8>JS1QSL/9<comment:12>交信感謝 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+<call:8>JG2QRI/2<qso_date:8>20260801<time_on:4>0301<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+<call:8>JG2QRI/2<qso_date:8>20260801<time_on:4>0301<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+<call:6>JH4QRJ<qso_date:8>20260801<time_on:4>0302<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59 <station_callsign:8>JS1QSL/1 <my_state:2>10 <my_cnty:9>10,100108 <jccjcgaja:9>AJA100108 <eor>
+
+

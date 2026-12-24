@@ -1,8 +1,8 @@
 # pota-qsl-workflow
 
 Standalone Python 3 CLIs for POTA activations from Japan: PoLo / RUMLogNG /
-POTA app ADIF → glabels QSL label CSV and LoTW upload ADIF. No shared modules,
-build or tests. Comments and help text are in Japanese.
+POTA app ADIF → glabels QSL label CSV and LoTW upload ADIF. No shared modules
+or build. Comments and help text are in Japanese.
 
 ## Scripts (pipeline order)
 1. `rumlogng-merge-adif.py`, `polo-merge-adif.py` — merge and normalize ADIF
@@ -19,6 +19,14 @@ build or tests. Comments and help text are in Japanese.
 - Inputs, outputs, special cases: `docs/scripts.md`.
 
 Put new details there, not here; this file is loaded in every session.
+
+- Skills: `.claude/settings.json` lists most by name only; invoke one to load it.
+
+## Regression tests
+Run `python3 tests/run.py` after every script change, before committing (offline,
+a few seconds). An intended output change: `--update`, then review
+`git diff tests/golden`. New behavior or a bug fix needs a case in `CASES`, with
+made-up data in `tests/data`. With a real log: `--real FILE --base main`.
 
 ## Conventions
 - When behavior or options change, bump the script's version and add a
