@@ -2,7 +2,7 @@
 
 Personal CLI tooling for JA POTA activations: ADIF logs (PoLo / RUMLogNG /
 Smart HAMLOG) → QSL label CSVs (glabels) and LoTW uploads. Independent,
-single-file Python 3 scripts; no packaging, no tests.
+single-file Python 3 scripts; no packaging.
 
 ## Rules
 - Comments, CLI help and user-facing docs are in Japanese.
@@ -10,6 +10,9 @@ single-file Python 3 scripts; no packaging, no tests.
   changelog and options in its module docstring. Existing scripts keep their
   own names (`VERSION`/`__version__`, `変更履歴:`/`CHANGELOG:`); new ones use
   argparse, `VERSION` from `1.0.0`, `変更履歴:` and `オプション:`.
+- Before committing a script, `POTA-REF.csv` or guide change, run
+  `python3 -m unittest discover -s tests` (offline, seconds). Add a test with
+  each fix or feature; never weaken one to get green.
 - `smarthamlog_lotw_upload.py` imports functions from `polo-lotw-fill.py`
   (same folder); check both when editing the latter.
 - User-supplied JCC/JCG values in `POTA-REF.csv` override geocoded ones.
@@ -29,6 +32,7 @@ single-file Python 3 scripts; no packaging, no tests.
 - `docs/claude/scripts.md` — choosing a script or following the pipeline
 - `docs/claude/lotw-tqsl.md` — BEFORE touching LoTW/TQSL code, `MY_STATE`/
   `MY_CNTY`, `POTA-REF.csv`, Smart HAMLOG ADIF, or diagnosing TQSL errors
+- `docs/claude/testing.md` — writing tests, known issues, what they can't cover
 - `README-smarthamlog-lotw.md` — user guide; update it (and its `.html` twin)
   when that script's options change
 

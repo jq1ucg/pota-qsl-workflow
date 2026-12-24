@@ -91,6 +91,8 @@ python3 smarthamlog_lotw_upload.py -p POTA-REF.csv ./adif-in/*.adi -o output --u
 | `--start-date` / `--end-date` | 日付で絞る(YYYYMMDD。TQSL にも渡す) | なし |
 | `--overwrite` | 既存の `MY_STATE`/`MY_CNTY` なども上書き | 無効 |
 | `--tqsl-extra "ARGS"` | TQSL に追加で渡す引数 | なし |
+| `--pota-field NAME` | 公園REFの出力タグ名 | `my_pota_ref` |
+| `--jarl-field NAME` | JCC/JCG/AJA の出力タグ名 | `jccjcgaja` |
 | `--timeout SEC` | TQSL 1回あたりのタイムアウト | 300 |
 | `--version` | バージョン表示 | |
 
