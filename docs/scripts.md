@@ -15,6 +15,13 @@
 - **`split_adif_by_station_callsign.py`** — splits that output per
   `STATION_CALLSIGN` (`JL1ICY/1`, `JL1ICY/2`) into
   `YYYYMMDD-STATION_CALLSIGN_lotw.adif` (run date, `/` → `-`).
+- **`create-input-build_qsl_cards.py`** — cleans POTA app exports (also with
+  CQRLOG logs mixed in) for `build_qsl_cards.py`: drops the header blocks
+  repeated mid-file, CQRLOG banner lines and `APP_CQRLOG_PROFILE`; adds
+  `MY_POTA_REF` from `MY_SIG`=`POTA` + `MY_SIG_INFO` (own park; `SIG_INFO` is
+  the other station's on P2P); starts each record with `QSO_DATE`, `TIME_ON`,
+  `CALL` and moves tags that preceded `QSO_DATE` to the end. Write with `-o`:
+  `build_qsl_cards.py` cannot read stdin.
 - **`build_qsl_cards.py`**, **`polo_build_qsl_cards.py`** — one ADIF + CSV per
   contacted station, treating `JQ1UCG/1` and `HL1/JK1MGC` as the base call.
   Writes `output/qsl_cards.csv` (row per station) and

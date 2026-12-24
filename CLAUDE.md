@@ -1,17 +1,18 @@
 # pota-qsl-workflow
 
-Standalone Python 3 CLIs for POTA activations from Japan: PoLo / RUMLogNG ADIF
-→ glabels QSL label CSV and LoTW upload ADIF. No shared modules, build or
-tests. Comments and help text are in Japanese.
+Standalone Python 3 CLIs for POTA activations from Japan: PoLo / RUMLogNG /
+POTA app ADIF → glabels QSL label CSV and LoTW upload ADIF. No shared modules,
+build or tests. Comments and help text are in Japanese.
 
 ## Scripts (pipeline order)
 1. `rumlogng-merge-adif.py`, `polo-merge-adif.py` — merge and normalize ADIF
 2. `build_pota_ref_csv.py` — update `POTA-REF.csv` (park → JCC/JCG/AJA)
 3. `polo-lotw-fill.py`, `split_adif_by_station_callsign.py` — ADIF for LoTW
-4. `build_qsl_cards.py`, `polo_build_qsl_cards.py` — CSV per station
-5. `check_jarl_membership.py`, `fetch_jarl_noqsl.py` — who cannot get QSLs
-6. `pivot_qso_for_glabels.py`, `sort_pivot_list.py` — glabels label data
-7. `find_non_ja_calls.py`, `extract_fd_6dn.py` (no `--help`) — utilities
+4. `create-input-build_qsl_cards.py` — POTA app / CQRLOG ADIF → input for 5
+5. `build_qsl_cards.py`, `polo_build_qsl_cards.py` — ADIF + CSV per station
+6. `check_jarl_membership.py`, `fetch_jarl_noqsl.py` — who cannot get QSLs
+7. `pivot_qso_for_glabels.py`, `sort_pivot_list.py` — glabels label data
+8. `find_non_ja_calls.py`, `extract_fd_6dn.py` (no `--help`) — utilities
 
 ## Read only when needed
 - Options: run `<script> --help`; do not read the whole script for them.
