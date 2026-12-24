@@ -9,12 +9,26 @@
   `STATION_CALLSIGN` (JARL area) and `MY_POTA_REF` (`JP-1181`) pairs and
   updates `POTA-REF.csv` incrementally. New parks come from
   `api.pota.app/program/parks/JP`; municipality and JCC/JCG/AJA from GSI
-  reverse geocoding + Geolonia addresses + the JARL list.
+  reverse geocoding + Geolonia addresses + the JARL list. Reads only
+  `MY_POTA_REF`: feed it Smart HAMLOG logs after a dry run of
+  `smarthamlog_lotw_upload.py`, not the raw export.
 - **`polo-lotw-fill.py`** — looks up `MY_POTA_REF` in `POTA-REF.csv`, fills
-  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL.
+  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL. Open issue: its
+  `MY_CNTY` format is rejected by TQSL 2.8.6, see `lotw-tqsl.md`.
 - **`split_adif_by_station_callsign.py`** — splits that output per
   `STATION_CALLSIGN` (`JL1ICY/1`, `JL1ICY/2`) into
   `YYYYMMDD-STATION_CALLSIGN_lotw.adif` (run date, `/` → `-`).
+- **`smarthamlog_lotw_upload.py`** — Smart HAMLOG ADIF → normalize → split per
+  station → sign/upload with TQSL; replaces the two scripts above for those
+  logs. Only a dry run unless `--sign-only` or `--upload`. User guide:
+  `README-smarthamlog-lotw.md`.
+- **`create-input-build_qsl_cards.py`** — cleans POTA app exports (also with
+  CQRLOG logs mixed in) for `build_qsl_cards.py`: drops the header blocks
+  repeated mid-file, CQRLOG banner lines and `APP_CQRLOG_PROFILE`; adds
+  `MY_POTA_REF` from `MY_SIG`=`POTA` + `MY_SIG_INFO` (own park; `SIG_INFO` is
+  the other station's on P2P); starts each record with `QSO_DATE`, `TIME_ON`,
+  `CALL` and moves tags that preceded `QSO_DATE` to the end. Write with `-o`:
+  `build_qsl_cards.py` cannot read stdin.
 - **`build_qsl_cards.py`**, **`polo_build_qsl_cards.py`** — one ADIF + CSV per
   contacted station, treating `JQ1UCG/1` and `HL1/JK1MGC` as the base call.
   Writes `output/qsl_cards.csv` (row per station) and
