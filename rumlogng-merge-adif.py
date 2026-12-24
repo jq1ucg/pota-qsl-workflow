@@ -48,7 +48,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
                         MY_STATE=STATE, MY_CNTY=STATE,AJACODEの数字部分,
                         JCCJCGAJA=AJACODEそのまま
                         例: -sc 10,AJA100108
-                          -> MY_STATE=10 / MY_CNTY=10,100108 / JCCJCGAJA=AJA100108
+                          -> MY_STATE=10 / MY_CNTY=100108 / JCCJCGAJA=AJA100108
   -f, --force            -s/-scで付与するタグが既存の場合に上書きする
                         (省略時は既存タグがあればそのフィールドはスキップする。
                         -s/-sc以外の処理には影響しない)
@@ -72,6 +72,9 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
   1.5.0  -s/-scで付与するタグを行頭ではなく既存フィールドの末尾に追加する
          よう変更。タグ名もRUMLogNGエクスポートの慣習に合わせ小文字で出力
          (<eor>タグも小文字化)。
+  1.5.1  -scのMY_CNTYを "10,100108" から "100108" に変更(TQSL 2.8.6が前者を
+         拒否するため)。改行・行末空白・日本語を含む値で長さがずれ、後ろの
+         タグが壊れる不具合を修正。値が空の既存タグは「無い」ものとして扱う。
 """
 
 import argparse
@@ -79,7 +82,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -93,13 +96,28 @@ def strip_header(text: str) -> str:
     return text[m.end():] if m else text
 
 
+def value_end(text: str, start: int, byte_len: int) -> int:
+    """startから始まる値(長さはバイト数)の終わりの文字位置を返す"""
+    head = text[start:start + byte_len].encode("utf-8")[:byte_len]
+    return min(len(text), start + len(head.decode("utf-8", errors="replace")))
+
+
+def trim_record(chunk: str) -> str:
+    """レコード前後の空白を除く。最後の値に含まれる空白・改行は、長さの表記と
+    ずれないよう残す。"""
+    rec = chunk.lstrip()
+    end = len(rec.rstrip())
+    for m in FIELD_RE.finditer(rec):
+        end = max(end, value_end(rec, m.end(), int(m.group(2))))
+    return rec[:end]
+
+
 def parse_records(text: str):
     """<EOR>区切りのQSOレコード文字列のリストを返す(空要素は除外)"""
     records = []
     for chunk in EOR_RE.split(text):
-        chunk = chunk.strip()
-        if chunk:
-            records.append(chunk)
+        if chunk.strip():
+            records.append(trim_record(chunk))
     return records
 
 
@@ -134,18 +152,16 @@ def build_field(tag: str, value: str) -> str:
 
 
 def remove_field(record: str, tag: str) -> str:
-    """指定タグのフィールドを(値ごと)レコードから除去する。
-    STATION_CALLSIGN/MY_STATE/MY_CNTY/JCCJCGAJAはASCII値のみを想定し、
-    バイト長=文字数として扱う。"""
+    """指定タグのフィールドを(値ごと)レコードから除去する。"""
     pattern = re.compile(rf"<{re.escape(tag)}:(\d+)(?::[^>]*)?>", re.IGNORECASE)
-    out = record
+    out, pos = [], 0
     while True:
-        m = pattern.search(out)
+        m = pattern.search(record, pos)
         if not m:
             break
-        val_end = m.end() + int(m.group(1))
-        out = out[:m.start()] + out[val_end:]
-    return out
+        out.append(record[pos:m.start()])
+        pos = value_end(record, m.end(), int(m.group(1)))
+    return "".join(out) + record[pos:]
 
 
 def set_field(record: str, tag: str, value: str, existing_fields: dict, force: bool, counts: dict) -> str:
@@ -154,7 +170,7 @@ def set_field(record: str, tag: str, value: str, existing_fields: dict, force: b
     存在しない場合は常に先頭に付与する。countsにタグごとの追加/上書き/スキップ件数を積算する。"""
     tag_u = tag.upper()
     c = counts.setdefault(tag_u, {"added": 0, "overwritten": 0, "skipped": 0})
-    if tag_u in existing_fields:
+    if existing_fields.get(tag_u, "").strip():  # 値が空のタグは「無い」のと同じ
         if not force:
             c["skipped"] += 1
             return record
@@ -168,16 +184,16 @@ def set_field(record: str, tag: str, value: str, existing_fields: dict, force: b
 def parse_state_cnty(raw: str):
     """"STATE,AJACODE" 形式の -sc 引数を解析し、
     (my_state, my_cnty, jccjcgaja) のタプルを返す。
-    例: "10,AJA100108" -> ("10", "10,100108", "AJA100108")"""
+    例: "10,AJA100108" -> ("10", "100108", "AJA100108")
+    MY_CNTYに "10," を付けるとTQSL 2.8.6に拒否される。"""
     parts = [p.strip() for p in raw.split(",")]
     if len(parts) != 2 or not parts[0] or not parts[1]:
         print(f"[error] -sc/--state-cnty の形式が不正です(STATE,AJACODEの形式で指定してください): {raw}",
               file=sys.stderr)
         sys.exit(1)
     state, ajacode = parts
-    code_digits = re.sub(r"^[A-Za-z]+", "", ajacode)
     my_state = state
-    my_cnty = f"{state},{code_digits}"
+    my_cnty = re.sub(r"\D", "", ajacode)
     return my_state, my_cnty, ajacode
 
 
@@ -202,10 +218,10 @@ def main():
     ap.add_argument('--pota-field', default='my_pota_ref',
                      help='検証対象のPOTAタグ名 (default: my_pota_ref)')
     ap.add_argument('-s', '--station-callsign', metavar='CALLSIGN',
-                     help='全レコードにSTATION_CALLSIGNタグを付与(既存タグは上書き)。例: -s "JL1ICY/3"')
+                     help='全レコードにSTATION_CALLSIGNタグを付与(既存タグは-f指定時のみ上書き)。例: -s "JL1ICY/3"')
     ap.add_argument('-sc', '--state-cnty', metavar='STATE,AJACODE',
                      help='全レコードにMY_STATE/MY_CNTY/JCCJCGAJAタグを付与(既存タグは-f指定時のみ上書き)。'
-                          '例: -sc 10,AJA100108 -> MY_STATE=10 / MY_CNTY=10,100108 / JCCJCGAJA=AJA100108')
+                          '例: -sc 10,AJA100108 -> MY_STATE=10 / MY_CNTY=100108 / JCCJCGAJA=AJA100108')
     ap.add_argument('-f', '--force', action='store_true',
                      help='-s/-scで付与するタグが既存の場合に上書きする(省略時はスキップ)')
     ap.add_argument('--version', action='version', version=f'rumlogng-merge-adif.py {VERSION}')
@@ -230,9 +246,9 @@ def main():
             if not path.exists():
                 print(f"[error] ファイルが見つかりません: {fname}", file=sys.stderr)
                 sys.exit(1)
-            sources.append((fname, path.read_text(encoding='utf-8', errors='replace')))
+            sources.append((fname, path.read_bytes().decode('utf-8', errors='replace')))
     else:
-        sources = [("<stdin>", sys.stdin.read())]
+        sources = [("<stdin>", sys.stdin.buffer.read().decode("utf-8", errors="replace"))]
 
     has_pota = 0
     no_pota = 0
@@ -299,7 +315,7 @@ def main():
               file=sys.stderr)
 
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
+        with open(args.output, "w", encoding="utf-8", newline="") as f:
             f.write(result)
         print(f"[info] 出力ファイルに書き込み完了: {args.output}", file=sys.stderr)
     else:

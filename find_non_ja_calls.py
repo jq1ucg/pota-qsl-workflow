@@ -30,22 +30,21 @@ JAコールサインの想定パターン:
     python3 find_non_ja_calls.py --version
 
 CHANGELOG:
+    1.0.1 (2026-12-24) 8N3OSAKAのような記念局を非JAと判定する不具合を修正。
     1.0.0 (2026-08-11) 初版としてバージョン管理を導入。
          -c/--compact オプションを追加(判定文字列=コールサインのみを1行1件で表示)。
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 import argparse
 import re
 import sys
 from pathlib import Path
 
-# JAプレフィックス: J[A-S] または 7[J-N] または 8[J-N]
-JA_PREFIX_RE = r"(?:J[A-S]|7[J-N]|8[J-N])"
-
-# コールサイン本体: プレフィックス + 数字1桁 + 英字1〜4文字
-JA_CALL_CORE_RE = rf"{JA_PREFIX_RE}[0-9][A-Z]{{1,4}}"
+# コールサイン本体: J[A-S]・7[J-N]は 数字1桁 + 英字1〜4文字。
+# 8[J-N](記念局など)は 数字1桁 + 英数字1〜6文字 (例: 8N3OSAKA, 8J100A)
+JA_CALL_CORE_RE = r"(?:(?:J[A-S]|7[J-N])[0-9][A-Z]{1,4}|8[J-N][0-9][A-Z0-9]{1,6})"
 
 # ポータブルサフィックス(/数字、または "_数字" をポータブル表記とみなす場合)は任意
 JA_CALL_FULL_RE = re.compile(rf"^{JA_CALL_CORE_RE}(?:/[0-9])?$")

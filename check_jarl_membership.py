@@ -95,9 +95,16 @@ CHANGELOG:
           をセットにした軽量な内部リトライ(最大6回・0.3秒間隔)を追加した。
           実機検証: 20件検索で修正前は4件失敗(全てStaleElementReference)、
           修正後は20件全て成功(0件失敗)を確認済み。
+    1.2.2 (2026-12-24)
+        - 再試行で成功した局のSTATUSがERRORのまま残り、転送不可でも除外リストに
+          入らない不具合を修正。
+        - 結果の表示が遅れると、前の局の結果を読んでしまう不具合を修正
+          (模擬ページで再現・確認。実サイトでは未確認)。
+        - HL1/JA1AAA を "HL1" として検索する不具合を修正。
+        - ワーカー異常終了時、担当していた局をERRORとして結果に残す。
 """
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 
 import argparse
 import csv
@@ -226,6 +233,40 @@ def run_fetch_noqsl(args) -> None:
 # --- fetch_jarl_noqsl.py 由来ここまで ---
 
 
+# 「本来のコールサインらしい形式」判定用: プレフィックス + 数字1桁 + サフィックス(末尾は英字)。
+# 7K1AAA・8J1TEST・3D2AB・E51ABのように数字を含むプレフィックスや、8N100Aのように数字を
+# 含むサフィックスにも対応する。"HL1"のような国別プレフィックスだけの符号とは一致しない。
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z0-9]{0,6}[A-Z]$")
+
+
+def base_call(call):
+    """局グルーピング用のプライマリーコールサインを返す。
+
+    '/' を含む場合、以下の2パターンを区別する:
+      1. ポータブル運用サフィックス型: JQ1UCG/1, JQ1UCG/2, JQ1UCG/QRP など
+         → '/'の前(本来のコールサイン)を採用
+      2. 海外プレフィックス付き型: HL1/JK1MGC, HL3/AK1A など
+         → '/'の後ろ(本来のコールサイン)を採用
+
+    判定は「本来のコールサインらしい形式(プレフィックス+数字+英字1〜4文字)」に
+    どちらが一致するかで行う。'/'を含まない場合はそのまま返す。
+    """
+    call = call.strip().upper()
+    parts = call.split("/")
+    if len(parts) == 1:
+        return parts[0]
+
+    p0, p1 = parts[0], parts[1]
+    p0_is_call = bool(GENERIC_CALL_RE.match(p0))
+    p1_is_call = bool(GENERIC_CALL_RE.match(p1))
+
+    if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
+        # 例: HL1/JK1MGC、VK9X/JK1MGC → JK1MGC (両方が形式に合う場合は長い方)
+        return p1
+    # 例: JQ1UCG/1, JQ1UCG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
+    return p0
+
+
 def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     text = path.read_text(encoding="utf-8-sig")
 
@@ -238,13 +279,13 @@ def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     else:
         calls = [line.strip() for line in text.splitlines()]
 
-    # 空行除去、ポータブルサフィックス除去(先頭の本来コールサイン部分のみ使用)、重複除去(順序維持)
+    # 空行除去、/以降や海外プレフィックスの除去、重複除去(順序維持)
     seen = set()
     result = []
     for c in calls:
         if not c:
             continue
-        base = c.split("/")[0].strip().upper()
+        base = base_call(c)
         if base and base not in seen:
             seen.add(base)
             result.append(base)
@@ -297,6 +338,12 @@ def search_one(driver: "webdriver.Chrome", call: str) -> str:
     input_el.clear()
     input_el.send_keys(call)
 
+    # 前の局の結果が画面に残っていると、更新前にそれを読んでしまう。IDを外しておき、
+    # 新しく描画された結果だけが見つかるようにする
+    driver.execute_script(
+        "var e = document.getElementById(arguments[0]); if (e) e.removeAttribute('id');",
+        RESULT_ELEMENT_ID)
+
     search_btn = driver.find_element(By.ID, SEARCH_BUTTON_ID)
     search_btn.click()
 
@@ -339,6 +386,7 @@ def worker(worker_id: int, calls: list[str], headless: bool, chromedriver_path: 
             for attempt in range(1, retries + 2):
                 try:
                     text = search_one(driver, call)
+                    status = "OK"  # 再試行で成功した場合に、前回の失敗を残さない
                     break
                 except (TimeoutException, WebDriverException) as e:
                     status = f"ERROR({e.__class__.__name__})"
@@ -408,7 +456,7 @@ def merge_into_exclude_file(path: Path, new_lines: list[str]) -> int:
     existing_regex: set[str] = set()
     header: list[str] = []
     if path.is_file():
-        header = path.read_text(encoding="utf-8").splitlines()
+        header = path.read_text(encoding="utf-8-sig").splitlines()
         for line in header:
             s = line.strip()
             if not s or s.startswith("#"):
@@ -534,6 +582,10 @@ def main():
             except Exception as e:
                 print(f"エラー: ワーカー{worker_id + 1}が異常終了しました: {e}", file=sys.stderr)
 
+    # 異常終了したワーカーの担当分も、未検索の局として結果に残す
+    found = {r[0] for r in all_results}
+    all_results.extend((c, "", "ERROR(WorkerAborted)") for c in calls if c not in found)
+
     # 元の入力順に並べ直す
     order = {call: idx for idx, call in enumerate(calls)}
     all_results.sort(key=lambda r: order.get(r[0], 1 << 30))
@@ -547,6 +599,9 @@ def main():
     ok_count = sum(1 for _, _, s in all_results if s == "OK")
     err_count = len(all_results) - ok_count
     print(f"完了: {len(all_results)}件処理(成功 {ok_count} / 失敗 {err_count})", file=sys.stderr)
+    if err_count:
+        print("[warn] 失敗した局は除外リストに入りません。STATUS列がOK以外の局を再検索してください",
+              file=sys.stderr)
     print(f"出力先: {args.output}", file=sys.stderr)
 
     if args.exclude_output or args.merge_into:

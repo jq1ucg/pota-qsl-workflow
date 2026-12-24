@@ -98,6 +98,11 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
+  1.7.1  旧形式のMY_CNTY("09,0908")が入力にあれば "0908" に直す。事前チェックが
+         旧形式を「問題なし」としていた不具合を修正。値が空の既存タグは
+         「無い」ものとして扱う。STATION_CALLSIGNの大文字小文字の違いを同じ局と
+         して扱う。COMMENTの "(JP-XX)" をエリアによる行選択より優先する。
+         不正なFREQやTQSLの出力の文字コードで異常終了する不具合を修正。
   1.7.0  --cnty-formatの既定を plain に変更(MY_STATE=09, MY_CNTY=0908)。
          TQSL 2.8.6 の config.xml で JA_PREFECTURE は2桁の県番号、
          JA_CITY_GUN_KU は県番号ごと(dependency)の接頭辞なしコードと確認したため。
@@ -143,7 +148,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -210,10 +215,11 @@ def get(fields, tag, default=""):
 
 
 def set_field(fields, tag, value, overwrite=True):
-    """tagがあれば置換(overwrite時)、無ければ末尾に追加。変更したらTrue"""
-    for i, (t, _) in enumerate(fields):
+    """tagがあれば置換(overwrite時、または既存の値が空の時)、無ければ末尾に追加。
+    変更したらTrue"""
+    for i, (t, old) in enumerate(fields):
         if t == tag:
-            if overwrite:
+            if overwrite or not old.strip():
                 fields[i] = (tag, value)
                 return True
             return False
@@ -252,7 +258,7 @@ def fix_freq(freq: str, band: str):
             head, *rest = new.split(".")
             new = head + "." + "".join(rest)  # 7.005.5 -> 7.0055
             msg = f"FREQ修正 '{orig}' -> '{new}'"
-        else:
+        if not re.fullmatch(r"\d+(\.\d+)?", new):
             return None, f"FREQ '{orig}' は数値として不正なため削除"
     rng = BAND_RANGES.get(band.upper())
     if rng and not (rng[0] <= float(new) <= rng[1]):
@@ -284,6 +290,13 @@ def normalize_record(fields, args, ctx, label):
         return f"QSO_DATE が不正です: {get(fields, 'QSO_DATE')}"
     if not re.fullmatch(r"\d{4}(\d{2})?", get(fields, "TIME_ON")):
         return f"TIME_ON が不正です: {get(fields, 'TIME_ON')}"
+
+    set_field(fields, "STATION_CALLSIGN", get(fields, "STATION_CALLSIGN").strip().upper())
+
+    # --- 旧形式のMY_CNTY("11,1101")。TQSL 2.8.6は受け付けない
+    m_cnty = re.fullmatch(r"\d{2},(\d+)", get(fields, "MY_CNTY").strip())
+    if m_cnty and args.cnty_format == "plain":
+        set_field(fields, "MY_CNTY", m_cnty.group(1))
 
     # --- FREQ修正
     if get(fields, "FREQ"):
@@ -319,21 +332,16 @@ def normalize_record(fields, args, ctx, label):
 
     # --- MY_STATE / MY_CNTY / JCC (POTA-REF.csv 突合)
     if ctx["ref_table"] is not None and get(fields, pota_tag):
-        park = get(fields, pota_tag).split(",")[0].strip().upper()
+        park = ctx["fill"].first_park_ref(get(fields, pota_tag))
         cands = ctx["ref_table"].get(park)
         if not cands:
             st["unmatched_park"] += 1
             w.append(f"[warn] {label}: 公園REF {park} がPOTA-REF.csvに見つかりません")
         else:
             mod = ctx["fill"]
-            # 同一公園が複数行ある場合、/n サフィックスとJARLエリア番号で絞り込む
-            m_area = re.search(r"/(\d)$", get(fields, "STATION_CALLSIGN").strip())
-            if len(cands) > 1 and m_area and park not in ctx["choices"]:
-                narrowed = [c for c in cands if c["area"] == m_area.group(1)]
-                if narrowed:
-                    cands = narrowed
             entry = mod.select_ref_entry(park, cands, get(fields, "COMMENT"),
-                                         ctx["choices"], label, w)
+                                         ctx["choices"], label, w,
+                                         get(fields, "STATION_CALLSIGN"))
             digits = mod.digits_only(entry["jarl"])
             if not digits:
                 st["jarl_missing"] += 1
@@ -421,7 +429,6 @@ def check_ja_locations(by_station, config_path):
             st, cn = get(f, "MY_STATE"), get(f, "MY_CNTY")
             if not st and not cn:
                 continue
-            cn = cn.split(",")[-1]
             if st not in prefs:
                 bad.setdefault((st, cn, "県"), set()).add(get(f, "MY_POTA_REF"))
             elif (st, cn) not in cities:
@@ -474,7 +481,8 @@ def run_tqsl(cmd, password, timeout):
     if password:
         full[1:1] = ["-p", password]
     try:
-        r = subprocess.run(full, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(full, capture_output=True, text=True, errors="replace",
+                           timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, "", f"タイムアウト({timeout}秒)"
     return r.returncode, r.stdout, r.stderr
@@ -595,7 +603,7 @@ def main():
         adif_path = out_dir / f"{today}-{safe}_lotw.adif"
         adif_path.write_text(build_header(station) + "".join(format_record(f) for f in recs),
                              encoding="utf-8")
-        m_area = re.search(r"/(\d)$", station)
+        m_area = re.search(r"/(\d)(?:/|$)", station)
         if station.upper() in locs:
             location = locs[station.upper()]
         elif m_area or "{area}" not in args.location_template:
