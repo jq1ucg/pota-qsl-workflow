@@ -147,13 +147,15 @@ class TestLotw(Case):
         self.table = self.write("POTA-REF.csv", POTA_REF)
 
     def fill(self):
-        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9001"),
+        src = self.adif("in.adi", qso("JA1AAA", QTH="長野県", MY_POTA_REF="JP-9001"),
                         qso("JA1BBB", station="JA1ZZZ/0", MY_POTA_REF="JP-9001"))
         self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "filled.adi")
         return self.records("filled.adi")
 
     def test_fill(self):
-        for r in self.fill():
+        out = self.fill()
+        self.assertEqual(out[0]["QTH"], "長野県")
+        for r in out:
             self.assertEqual((r["MY_STATE"], r["JCCJCGAJA"]), ("11", "JCC1101"))
 
     @unittest.expectedFailure
