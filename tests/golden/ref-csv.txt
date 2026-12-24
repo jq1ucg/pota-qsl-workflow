@@ -36,7 +36,7 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 9,JP-1181,JP-TK(東京都),,
 
 --- stderr
-[info] ADIFファイル 10件を検出
+[info] ADIFファイル 11件を検出
 [warn] ./polo1.adi レコード1: STATION_CALLSIGNタグが無いためスキップ
 [warn] ./polo2.adi レコード0: STATION_CALLSIGNタグが無いためスキップ
 [warn] ./polo2.adi レコード1: STATION_CALLSIGNタグが無いためスキップ

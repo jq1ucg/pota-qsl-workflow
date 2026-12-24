@@ -65,6 +65,7 @@ POLO_MERGE = "polo-merge-adif.py"
 FILL = "polo-lotw-fill.py"
 REFCSV = "build_pota_ref_csv.py"
 PIVOT = "pivot_qso_for_glabels.py"
+HAMLOG = "smarthamlog_lotw_upload.py"
 FD = "extract_fd_6dn.py"
 JARL = "check_jarl_membership.py"
 OFFLINE = ["--parks-json", "parks.json", "--no-muni"]
@@ -107,6 +108,11 @@ CASES = {
         [FILL, "polo2.adi", "-p", "POTA-REF.csv", "-c", "JP-0209:2", "-o", "choice.adi"],
         [FILL, "polo2.adi", "-p", "POTA-REF.csv", "--overwrite", "-o", "overwrite.adi"],
         [FILL, "-p", "POTA-REF.csv", "-lc"]],
+    "lotw-fill-area": [
+        [HAMLOG, "hamlog.adi", "-p", "area.csv", "--tqsl", "none", "--tqsl-config", "config.xml"],
+        [SPLIT, "hamlog.adi", "-o", "split"],
+        [FILL, "polo2.adi", "-p", "POTA-REF.csv", "--cnty-format", "state", "-o", "state.adi"],
+        [FILL, "hamlog.adi", "-p", "area.csv", "--pota-field", "MY_SIG_INFO", "-o", "area.adi"]],
     "polo-to-labels": [
         [POLO_MERGE, "polo1.adi", "polo2.adi", "--dedupe"],
         [FILL, "merged.adi", "-p", "POTA-REF.csv", "-o", "filled.adi"],

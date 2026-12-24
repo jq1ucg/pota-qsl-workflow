@@ -45,10 +45,10 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
                         MY_CNTYが無い場合、-f無しでもMY_CNTYのみ付与される)
                         STATEは都道府県番号、AJACODEはJCC/JCG/AJAコード
                         (例: AJA100108)。
-                        MY_STATE=STATE, MY_CNTY=STATE,AJACODEの数字部分,
+                        MY_STATE=STATE, MY_CNTY=AJACODEの数字部分,
                         JCCJCGAJA=AJACODEそのまま
                         例: -sc 10,AJA100108
-                          -> MY_STATE=10 / MY_CNTY=10,100108 / JCCJCGAJA=AJA100108
+                          -> MY_STATE=10 / MY_CNTY=100108 / JCCJCGAJA=AJA100108
   -f, --force            -s/-scで付与するタグが既存の場合に上書きする
                         (省略時は既存タグがあればそのフィールドはスキップする。
                         -s/-sc以外の処理には影響しない)
@@ -74,6 +74,8 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
          (<eor>タグも小文字化)。
   1.5.1  --helpの-sの説明を、実際の動作(既存タグは-f指定時のみ上書き)に合わせた。
          末尾などにあるタグの無い文字列を、QSOとして出力しない。
+  1.6.0  -scで付けるMY_CNTYを "10,100108" から "100108" に変更
+         (TQSL 2.8.6が県番号の接頭辞付きの値を拒否するため)。
 """
 
 import argparse
@@ -81,7 +83,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -170,7 +172,7 @@ def set_field(record: str, tag: str, value: str, existing_fields: dict, force: b
 def parse_state_cnty(raw: str):
     """"STATE,AJACODE" 形式の -sc 引数を解析し、
     (my_state, my_cnty, jccjcgaja) のタプルを返す。
-    例: "10,AJA100108" -> ("10", "10,100108", "AJA100108")"""
+    例: "10,AJA100108" -> ("10", "100108", "AJA100108")"""
     parts = [p.strip() for p in raw.split(",")]
     if len(parts) != 2 or not parts[0] or not parts[1]:
         print(f"[error] -sc/--state-cnty の形式が不正です(STATE,AJACODEの形式で指定してください): {raw}",
@@ -179,8 +181,7 @@ def parse_state_cnty(raw: str):
     state, ajacode = parts
     code_digits = re.sub(r"^[A-Za-z]+", "", ajacode)
     my_state = state
-    my_cnty = f"{state},{code_digits}"
-    return my_state, my_cnty, ajacode
+    return my_state, code_digits, ajacode
 
 
 def build_header() -> str:
@@ -207,7 +208,7 @@ def main():
                      help='全レコードにSTATION_CALLSIGNタグを付与(既存タグは-f指定時のみ上書き)。例: -s "JL1ICY/3"')
     ap.add_argument('-sc', '--state-cnty', metavar='STATE,AJACODE',
                      help='全レコードにMY_STATE/MY_CNTY/JCCJCGAJAタグを付与(既存タグは-f指定時のみ上書き)。'
-                          '例: -sc 10,AJA100108 -> MY_STATE=10 / MY_CNTY=10,100108 / JCCJCGAJA=AJA100108')
+                          '例: -sc 10,AJA100108 -> MY_STATE=10 / MY_CNTY=100108 / JCCJCGAJA=AJA100108')
     ap.add_argument('-f', '--force', action='store_true',
                      help='-s/-scで付与するタグが既存の場合に上書きする(省略時はスキップ)')
     ap.add_argument('--version', action='version', version=f'rumlogng-merge-adif.py {VERSION}')

@@ -10,8 +10,8 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
 
   MY_STATE   : POTA-REF.csvの該当行「JCC/JCG/AJA」列の数字部分の先頭2桁
                例: JCC2103 -> "21"
-  MY_CNTY    : "<MY_STATE>,<JCC/JCG/AJAの数字部分全体>"
-               例: JCC2105 -> "21,2105"
+  MY_CNTY    : JCC/JCG/AJAの数字部分全体 (--cnty-format で変更可)
+               例: JCC2105 -> "2105"
   jccjcgaja  : POTA-REF.csvの該当行「JCC/JCG/AJA」列の値をそのまま付与
                例: JCC2105 -> "JCC2105"
                (該当行にJCC/JCG/AJA情報が無い(空欄)場合は付与しない)
@@ -24,7 +24,9 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
 候補選択は add_station_jcc.py と同じ方式:
   1) COMMENTタグ中の "(JP-XX)"/"（JP-XX）" 表記の県マーカーで一致する行
   2) -c/--choice で指定された行番号(公園REFがCSV内で何番目に出現するか、1始まり)
-  3) どちらも無ければ先頭候補行を使用し、警告を出す
+  3) STATION_CALLSIGNの"/n"とJARLエリア番号が一致する行
+     (例: JQ1UCG/0 の JP-0012 は長野側、JQ1UCG/1 の JP-0012 は群馬側)
+  4) 1行に決まらなければ、残った候補の先頭行を使用し、警告を出す
 
 使い方:
   python3 polo-lotw-fill.py -p POTA-REF.csv input.adi > output.adi
@@ -43,9 +45,18 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
                        表示して終了する(ADIFは処理しない)
   --overwrite          既存のMY_STATE/MY_CNTY/JCC・JCG・AJAタグも上書きする
                        (未指定時は既存フィールドがあればスキップ)
+  --cnty-format FMT    MY_CNTYの出力形式 (plain|state, default: plain)
+                         plain: "0908"
+                         state: "09,0908"(1.2.1までの形式。TQSL 2.8.6は受け付けない)
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.3.0  MY_CNTYの既定を "09,0908" から "0908" に変更(TQSL 2.8.6が前者を
+         拒否するため)。入力に既にある "09,0908" 形式も "0908" に直す。
+         従来の形式は --cnty-format state で出力できる。
+         同一公園REFが複数行ある場合、STATION_CALLSIGNの"/n"とJARLエリア番号で
+         行を選ぶようにした(従来は常に先頭行で、JP-0012を/1で運用しても
+         長野県側の番号が付いていた)。
   1.2.1  POTA-REF.csvのJCC/JCG/AJA列が空欄の公園で、MY_STATEに空文字、
          MY_CNTYに","だけを書き込んでいた不具合を修正(付与せず警告する)。
          レコードが無い入力に<eor>だけを出力していた不具合を修正。
@@ -65,7 +76,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -75,6 +86,10 @@ MY_CNTY_TAG_RE = re.compile(r"<my_cnty:\d+(?::[A-Za-z]+)?>", re.IGNORECASE)
 PREF_MARKER_RE = re.compile(r"[\(（]([A-Za-z]{2}-[A-Za-z]{2})[\)）]")
 CODE_RE = re.compile(r'^[A-Za-z]+(\d+)$')
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
+AREA_RE = re.compile(r"<station_callsign:\d+(?::[A-Za-z]+)?>[^<]*/(\d)\s*(?:<|$)", re.IGNORECASE)
+# 県番号の接頭辞が付いたMY_CNTY ("09,0908")。米国の "MA,Middlesex" 等は対象外
+PREFIXED_CNTY_RE = re.compile(r"<(my_cnty):\d+(?::[A-Za-z]+)?>(\d\d),(\2\d+)(?=\s*(?:<|$))",
+                              re.IGNORECASE)
 
 
 def load_potatable(path):
@@ -148,8 +163,9 @@ def describe_choices(choices, ref_table):
     return lines
 
 
-def select_ref_entry(park, candidates, comment, choices, qso_label, warnings):
-    """優先順位: 1) COMMENT中の"(JP-XX)"表記  2) -c/--choice  3) 先頭候補行(警告)"""
+def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, area=""):
+    """優先順位: 1) COMMENT中の"(JP-XX)"表記  2) -c/--choice  3) JARLエリア番号
+    4) 先頭候補行(警告)。smarthamlog_lotw_upload.pyからも呼ばれる"""
     if len(candidates) == 1:
         return candidates[0]
 
@@ -167,6 +183,10 @@ def select_ref_entry(park, candidates, comment, choices, qso_label, warnings):
             return candidates[idx - 1]
         warnings.append(
             f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため、先頭候補を使用")
+        return candidates[0]
+
+    candidates = [c for c in candidates if area and c["area"] == area] or candidates
+    if len(candidates) == 1:
         return candidates[0]
 
     warnings.append(
@@ -226,6 +246,8 @@ def main():
                      help='-pのCSVを読み込み、複数県にまたがる公園REFの選択肢一覧を表示して終了する(ADIFは処理しない)')
     ap.add_argument('--overwrite', action='store_true',
                      help='既存のMY_STATE/MY_CNTY/JCC・JCG・AJAタグも上書きする')
+    ap.add_argument('--cnty-format', choices=['plain', 'state'], default='plain',
+                     help='MY_CNTYの出力形式。plain: 0908 / state: 09,0908 (default: plain)')
     ap.add_argument('--version', action='version', version=f'polo-lotw-fill.py {VERSION}')
     args = ap.parse_args()
 
@@ -270,6 +292,8 @@ def main():
     out_records = []
     for idx, record in enumerate(records, 1):
         stats["total"] += 1
+        if args.cnty_format == "plain":
+            record = PREFIXED_CNTY_RE.sub(lambda c: f"<{c[1]}:{len(c[3])}>{c[3]}", record)
 
         comment_m = COMMENT_RE.search(record)
         comment = comment_m.group(1) if comment_m else ""
@@ -298,7 +322,9 @@ def main():
             continue
 
         qso_label = f"レコード{idx}(POTA {park})"
-        entry = select_ref_entry(park, candidates, comment, choices, qso_label, warnings)
+        area_m = AREA_RE.search(record)
+        entry = select_ref_entry(park, candidates, comment, choices, qso_label, warnings,
+                                 area_m.group(1) if area_m else "")
 
         digits = digits_only(entry["jarl"])
         if not digits:
@@ -309,7 +335,7 @@ def main():
             out_records.append(record)
             continue
         my_state = digits[:2]
-        my_cnty = f"{my_state},{digits}"
+        my_cnty = digits if args.cnty_format == "plain" else f"{my_state},{digits}"
 
         new_record = record
         has_state = bool(MY_STATE_TAG_RE.search(record))
