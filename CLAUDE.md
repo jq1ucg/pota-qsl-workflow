@@ -1,25 +1,49 @@
 # pota-qsl-workflow
 
-日本のPOTA運用向けCLI群。PoLo / RUMLogNG のADIFから、QSLカード印刷用CSV(glabels)とLoTW用ADIFを作る。
-独立した単体Python 3スクリプトのみ(共有モジュール・ビルドなし)。コメントとCLIヘルプは日本語。
+Python 3 CLIs for POTA activations from Japan: PoLo / RUMLogNG / POTA app /
+Smart HAMLOG ADIF → glabels QSL label CSV and LoTW uploads. Single-file
+scripts, no build. Comments, help text and user docs are in Japanese.
 
-## 規約
-- 動作・オプションを変えたら、版数を上げ、docstringの変更履歴とオプション説明を更新する。
-- 既存スクリプトは今ある名前(`VERSION`/`__version__`、`変更履歴:`/`CHANGELOG:`)を維持。新規は `VERSION = "1.0.0"`、`変更履歴:`、`オプション:`(手本: `split_adif_by_station_callsign.py`)。
-- スクリプトを変えたら `python3 tests/regression/run.py` を通す。
+## Scripts (pipeline order)
+1. `rumlogng-merge-adif.py`, `polo-merge-adif.py` — merge and normalize ADIF
+2. `build_pota_ref_csv.py` — update `POTA-REF.csv` (park → JCC/JCG/AJA)
+3. `polo-lotw-fill.py`, `split_adif_by_station_callsign.py` — ADIF for LoTW
+4. `smarthamlog_lotw_upload.py` — Smart HAMLOG ADIF → LoTW via TQSL; imports
+   functions from `polo-lotw-fill.py`, so check both when editing that one
+5. `create-input-build_qsl_cards.py` — POTA app / CQRLOG ADIF → input for 6
+6. `build_qsl_cards.py`, `polo_build_qsl_cards.py` — ADIF + CSV per station
+7. `check_jarl_membership.py`, `fetch_jarl_noqsl.py` — who cannot get QSLs
+8. `pivot_qso_for_glabels.py`, `sort_pivot_list.py` — glabels label data
+9. `find_non_ja_calls.py`, `extract_fd_6dn.py` (no `--help`) — utilities
 
-## スクリプト(処理順)
-1. ADIF結合・正規化: `rumlogng-merge-adif.py`, `polo-merge-adif.py`
-2. `POTA-REF.csv` 更新(公園→JCC/JCG/AJA): `build_pota_ref_csv.py`
-3. LoTW用: `polo-lotw-fill.py`, `split_adif_by_station_callsign.py`
-4. 局別CSV: `build_qsl_cards.py`, `polo_build_qsl_cards.py`
-5. JARL非会員・QSL不要局: `check_jarl_membership.py`, `fetch_jarl_noqsl.py`
-6. ラベル: `pivot_qso_for_glabels.py`, `sort_pivot_list.py`
-7. 補助: `find_non_ja_calls.py`, `extract_fd_6dn.py`
+## Read only when needed
+- Options: run `<script> --help`; do not read the whole script for them.
+- Inputs, outputs, special cases, label CSV steps: `docs/scripts.md`.
+- IC-7610 RTTY tool (separate from QSL work): `docs/ic7610/civ-rtty-notes.md`.
+- BEFORE touching LoTW/TQSL code, `MY_STATE`/`MY_CNTY`, `POTA-REF.csv` or Smart
+  HAMLOG ADIF, or diagnosing a TQSL error: `docs/lotw-tqsl.md`.
 
-## 必要な時だけ読む(事前に読まない)
-- `docs/scripts.md`: 各スクリプトの入出力・特殊処理。オプションは各docstringが正
-- `docs/regression-test.md`: 回帰試験のケース追加、期待値の更新、既知の不具合
-- `docs/ic7610/civ-rtty-notes.md`: IC-7610 RTTYツール(QSL処理とは別件)の要件・調査結果・残作業
+Put new details there, not here; this file is loaded in every session.
 
-新しい知識は `docs/` に書き、ここには1行の案内だけを足す。
+Skills are listed by name only to save tokens (`skillOverrides` in
+`.claude/settings.json`); load one by name when the task matches it.
+
+## Regression tests
+`python3 -m unittest discover tests` — offline, standard library only, seconds.
+- Run it before every commit that touches a script; do not commit on failure.
+- Behavior change or bug fix: add or update a test first and see it fail. A new
+  script needs a test, or the suite fails.
+- Expected failures are known issues; when one is fixed, drop the decorator.
+- Made-up callsigns and parks only. A change that needs TQSL, Chrome or the
+  network is not covered: say so.
+
+## Conventions
+- When behavior or options change, bump the script's version and add a
+  changelog entry in its docstring; keep `docs/scripts.md` in step, and for
+  `smarthamlog_lotw_upload.py` also `README-smarthamlog-lotw.md` and `.html`.
+- Existing scripts keep their own names (`VERSION`/`__version__`,
+  `変更履歴:`/`CHANGELOG:`). New ones use `VERSION` from `1.0.0`, `変更履歴:`
+  and `オプション:` (pattern: `split_adif_by_station_callsign.py`).
+- JCC/JCG values the user gives for `POTA-REF.csv` override geocoded ones.
+- TQSL/LoTW cannot run here: ask the user to run commands and paste logs.
+- Never commit QSO logs or generated `output/`.
