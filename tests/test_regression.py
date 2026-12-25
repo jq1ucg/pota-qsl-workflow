@@ -167,6 +167,18 @@ class TestMerge(Case):
         self.assertIn("警告", r.stderr)
 
 
+class TestDedupe(Case):
+    def test_time_with_and_without_seconds(self):
+        """0101 と 010100 は同じQSO(ログソフトにより秒の有無が違う)"""
+        src = self.adif("in.adi", qso("JA1AAA", "0101"), qso("JA1AAA", "010100"), qso("JA1AAA", "0102"))
+        for name in ("rumlogng-merge-adif.py", "polo-merge-adif.py", "create-input-build_qsl_cards.py"):
+            with self.subTest(name):
+                self.run_script(name, src, "-o", "out.adi", "--dedupe")
+                self.assertEqual([x["TIME_ON"] for x in self.records("out.adi")], ["0101", "0102"])
+        self.run_script("split_adif_by_station_callsign.py", src, "-o", "s", "--dedupe")
+        self.assertEqual(len(self.records(next((self.dir / "s").iterdir()))), 2)
+
+
 class TestLengths(Case):
     def test_values_survive_every_tool(self):
         """改行・行末の空白・日本語を含む値が、長さの表記とずれずに残る"""
@@ -270,6 +282,38 @@ class TestLotw(Case):
             raise ConnectionResetError
         with mock.patch.object(m.urllib.request, "urlopen", drop):
             self.assertIsNone(m.query_gsi_muni_cd(1, 1))
+
+    def test_choice_of_contradictory_row_is_reported(self):
+        """-c で、県名と市区町村の県が食い違う行を選んだら知らせる"""
+        self.write("POTA-REF.csv", POTA_REF + "2,JP-9006,JP-AI(愛知県),愛知県架空市,JCC2001\n"
+                   "2,JP-9006,JP-GF(岐阜県),愛知県架空市,JCC2001\n")
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9006"))
+        for n, count in ((1, 0), (2, 1)):
+            r = self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "a.adi", "-c", f"JP-9006:{n}")
+            self.assertEqual(r.stderr.count("食い違"), count, r.stderr)
+        r = self.run_script("polo-lotw-fill.py", "-p", self.table, "-lc")
+        self.assertEqual([l[:3] for l in r.stdout.splitlines() if "食い違" in l], ["  2"])
+
+    def test_existing_state_of_another_prefecture_is_reported(self):
+        """残した MY_STATE と、付けた MY_CNTY の県が違うとTQSLに拒否される"""
+        src = self.adif("in.adi", qso("JA1AAA", MY_POTA_REF="JP-9001", MY_STATE="13"))
+        for args in (["polo-lotw-fill.py", src, "-o", "a.adi"],
+                     ["smarthamlog_lotw_upload.py", src, "-o", "l", "--tqsl-config", "none"]):
+            self.assertIn("県が違います", self.run_script(args[0], *args[1:], "-p", self.table).stderr)
+            self.assertNotIn("県が違います", self.run_script(args[0], *args[1:], "-p", self.table, "--overwrite").stderr)
+
+    @unittest.skipIf(os.name == "nt", "偽TQSLはPOSIXのみ")
+    def test_sign_only_keeps_earlier_tq8(self):
+        # 署名済みのQSOは次から重複扱いになるので、送信前の.tq8を失うと送れなくなる
+        fake = self.write("tqsl", '#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\n'
+                                  'for a; do :; done; cat "$a" > "$2"\n')
+        fake.chmod(0o755)
+        for call in ("JA1AAA", "JA1BBB"):
+            self.run_script("smarthamlog_lotw_upload.py", self.adif("in.adi", qso(call)), "-o", "l",
+                            "--sign-only", "--tqsl", fake, "--tqsl-config", "none")
+        signed = "".join(p.read_text(encoding="utf-8") for p in (self.dir / "l").glob("*.tq8"))
+        self.assertIn("JA1AAA", signed)
+        self.assertIn("JA1BBB", signed)
 
     def test_station_case_does_not_split_files(self):
         # 大小文字だけ違うファイル名は、Mac/Windowsでは片方が上書きされて消える

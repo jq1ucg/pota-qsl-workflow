@@ -174,10 +174,12 @@ class MergeLeftovers(ScriptCase):
             qso(MODE="MFSK", SUBMODE="JS8", STATION_CALLSIGN="JQ1UCG/0"),
             qso(MODE="MFSK", SUBMODE="FT4", STATION_CALLSIGN="JQ1UCG/1"),
             qso(MODE="MFSK", SUBMODE="FT4", STATION_CALLSIGN="JQ1UCG/0")))
-        for script in ("polo-merge-adif.py", "rumlogng-merge-adif.py"):
+        # カード用のcreate-inputは運用局を区別しない
+        for script, n in (("polo-merge-adif.py", 3), ("rumlogng-merge-adif.py", 3),
+                          ("create-input-build_qsl_cards.py", 2)):
             with self.subTest(script=script):
                 self.run_script(script, a, "--dedupe", "-o", "o.adi")
-                self.assertEqual(len(self.read_adif("o.adi")), 3)
+                self.assertEqual(len(self.read_adif("o.adi")), n)
 
     def test_character_counted_length_does_not_crash(self):
         a = self.write("a.adi", "x <EOH>\n<CALL:6>JA1AAA <COMMENTS:2>公園 <BAND:3>40m <EOR>\n")

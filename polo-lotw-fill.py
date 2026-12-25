@@ -52,6 +52,9 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
          県マーカーに一致する行が複数ある場合、無警告で先頭行を使わず、
          -c/--choice、自局の /n の順に絞り込む。
          (1.4.0/1.5.0は統合前の別ブランチの版。その修正もすべて含む)
+  1.3.3  県名と市区町村の県が食い違う行を -c で選んだ場合と、残した既存の
+         MY_STATEが付与するMY_CNTYと違う県の場合に警告する。-lcの一覧にも
+         食い違いを表示する。
   1.3.2  QSOが0件のADIFに、余分な<eor>を書く不具合を修正。
   1.3.1  旧形式のMY_CNTY("09,0908")を、公園が突合できないレコードでも直す。
   1.3.0  MY_CNTYを "21,2105" から "2105" に変更(TQSL 2.8.6が前者を拒否する
@@ -172,10 +175,17 @@ def plain_cnty(value):
     return m.group(1) if m else value
 
 
-def is_consistent(entry):
-    """都道府県名の列と市区/郡名の列が同じ県を指しているか"""
+def is_contradictory(entry):
+    """都道府県名の列と市区/郡名の列が別の県を指しているか(古い自動生成の誤り)"""
     pref = entry["pref_col"].partition("(")[2].rstrip(")")
-    return bool(pref) and entry["muni_col"].startswith(pref)
+    if pref.startswith("小笠原"):
+        pref = "東京都"
+    return bool(pref and entry["muni_col"]) and not entry["muni_col"].startswith(pref)
+
+
+def state_mismatch(state, cnty):
+    """MY_STATEとMY_CNTYの県が違うか(TQSLは県ごとの一覧に無いMY_CNTYを拒否する)"""
+    return bool(state and cnty) and not cnty.startswith(state)
 
 
 def pair_conflict(state, cnty, my_state):
@@ -196,8 +206,9 @@ def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, st
     if m:
         marker = m.group(1).upper()
         matched = [c for c in candidates if c["pref_col"].upper().startswith(marker)]
-        # 別の県の市区町村が入った行より、県名と一致する行を優先する
-        matched = [c for c in matched if is_consistent(c)] or matched
+        # 別の県の市区町村が入った行や番号が空の行より、正しく埋まった行を優先する
+        rank = [(not is_contradictory(c), bool(c["jarl"])) for c in matched]
+        matched = [c for c, r in zip(matched, rank) if r == max(rank)]
         if len(matched) == 1:
             return matched[0]
         if matched:
@@ -211,7 +222,11 @@ def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, st
             warnings.append(
                 f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため無視")
         elif candidates[idx - 1] in pool:
-            return candidates[idx - 1]
+            entry = candidates[idx - 1]
+            if is_contradictory(entry):
+                warnings.append(f"[warn] {qso_label}: -c/--choiceで選んだ行{idx}は県名と市区町村が食い違っています"
+                                f"({entry['pref_col']} / {entry['muni_col']})")
+            return entry
         else:
             warnings.append(
                 f"[warn] {qso_label}: -c/--choiceの行{idx}がCOMMENT中の県マーカーと食い違うため、マーカーを優先")
@@ -237,7 +252,8 @@ def list_ambiguous_parks(ref_table):
             continue
         lines.append(f"{park}:")
         for idx, entry in enumerate(candidates, 1):
-            lines.append(f"  {idx} -> {park},{entry['pref_col']},{entry['muni_col']},{entry['jarl']}")
+            lines.append(f"  {idx} -> {park},{entry['pref_col']},{entry['muni_col']},{entry['jarl']}"
+                         f"{'  ※県名と市区町村が食い違い' if is_contradictory(entry) else ''}")
     return lines
 
 
@@ -385,8 +401,8 @@ def main():
         if conflict:
             warnings.append(
                 f"[warn] {qso_label}: 既存の{'MY_STATE' if old_state else 'MY_CNTY'}="
-                f"{old_state or old_cnty} が{entry['jarl']}と食い違うため、"
-                f"もう片方を付与しません(--overwriteで置き換え)")
+                f"{old_state or old_cnty} と{entry['jarl']}の県が違います。食い違う組になるため"
+                f"もう片方は付与しません。--overwrite で両方を付け直せます")
 
         if conflict or (has_state and not args.overwrite):
             stats["skipped_existing"] += 1
@@ -399,6 +415,11 @@ def main():
         else:
             new_record = replace_or_append_field(new_record, "my_cnty", my_cnty, MY_CNTY_TAG_RE)
             stats["cnty_added"] += 1
+
+        state, cnty = (field_value(new_record, t).strip() for t in (MY_STATE_TAG_RE, MY_CNTY_TAG_RE))
+        if state_mismatch(state, cnty):
+            warnings.append(f"[warn] {qso_label}: MY_STATE={state} とMY_CNTY={cnty} の県が違います。"
+                            f"--overwrite で両方を付け直せます")
 
         has_jarl = bool(field_value(new_record, jarl_tag_re).strip())
         if has_jarl and not args.overwrite:

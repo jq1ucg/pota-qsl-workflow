@@ -30,7 +30,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
 オプション:
   input                 入力ADIFファイル(複数指定可・省略時は標準入力)
   -o, --output          出力先ファイルパス(省略時は標準出力)
-  --dedupe              STATION_CALLSIGN+CALL+QSO_DATE+TIME_ON+BAND+MODE+SUBMODE が同一なら重複除去
+  --dedupe              STATION_CALLSIGN+CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODE+SUBMODE が同一なら重複除去
   --pota-field NAME      検証対象のPOTAタグ名 (default: my_pota_ref)
                         (タグ有無の集計・警告表示にのみ使用。値の変更は行わない)
   -s, --station-callsign CALLSIGN
@@ -76,6 +76,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
          拒否するため)。改行・行末空白・日本語を含む値で長さがずれ、後ろの
          タグが壊れる不具合を修正。値が空の既存タグは「無い」ものとして扱う。
   1.5.2  末尾などにあるタグの無い文字列を、QSOとして出力しない。
+  1.5.3  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
   1.8.0  --dedupe がSUBMODEやSTATION_CALLSIGNの異なる別のQSOを消す不具合を修正。
          -scのSTATEとAJACODEの先頭2桁が食い違う場合はエラーで終了する。
          (1.6.0/1.7.0は統合前の別ブランチの版。その修正もすべて含む)
@@ -143,7 +144,7 @@ def dedupe_key(record: str):
     return (
         f.get("CALL", "").upper(),
         f.get("QSO_DATE", ""),
-        f.get("TIME_ON", ""),
+        f.get("TIME_ON", "")[:4],  # 秒の有無はログソフトにより違う
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
         f.get("SUBMODE", "").upper(),
@@ -224,7 +225,7 @@ def main():
     ap.add_argument('input', nargs='*', help='入力ADIFファイル(複数指定可・省略時は標準入力)')
     ap.add_argument('-o', '--output', metavar="PATH", help='出力先ファイルパス(省略時は標準出力)')
     ap.add_argument('--dedupe', action='store_true',
-                     help='CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去')
+                     help='STATION_CALLSIGN+CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODE+SUBMODE が同一なら重複除去')
     ap.add_argument('--pota-field', default='my_pota_ref',
                      help='検証対象のPOTAタグ名 (default: my_pota_ref)')
     ap.add_argument('-s', '--station-callsign', metavar='CALLSIGN',

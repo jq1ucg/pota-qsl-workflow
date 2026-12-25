@@ -134,7 +134,7 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 | ファイル | 内容 |
 |---|---|
 | `YYYYMMDD-JQ1UCG-0_lotw.adif` | 整形後の ADIF(局ごと) |
-| `YYYYMMDD-JQ1UCG-0_lotw.tq8` | 署名済みファイル(`--sign-only` のとき) |
+| `YYYYMMDD-JQ1UCG-0_lotw.tq8` | 署名済みファイル(`--sign-only` のとき)。同名があれば上書きせず `-2` などを付ける |
 | `YYYYMMDD-JQ1UCG-0_lotw.tqsl.log` | TQSL の実行ログ(コマンド、終了コード、出力) |
 
 ## 9. 終了コード

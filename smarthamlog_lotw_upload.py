@@ -100,10 +100,13 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
 変更履歴:
   1.10.0 MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
          もう片方を付与せず警告する(polo-lotw-fill.py 1.6.0以降が必要。古い場合は
-         エラーで知らせる)。--sign-only で前回の .tq8 が残っていると、作成失敗を
-         成功と誤判定する不具合を修正。config.xmlが壊れている場合はチェックを
-         省略して続行する。終了コード8の説明に「QSOデータの誤り」を追加。
+         エラーで知らせる)。config.xmlが壊れている場合はチェックを省略して続行する。
+         終了コード8の説明に「QSOデータの誤り」を追加。
          (1.8.0/1.9.0は統合前の別ブランチの版。その修正もすべて含む)
+  1.7.2  --sign-onlyで同名の.tq8が既にある場合、上書きせず "-2" などを付けて保存
+         する(署名済みのQSOは重複扱いになり、送信前の.tq8を失うと
+         --action all での再署名が必要になるため)。
+         残した既存のMY_STATEが付与するMY_CNTYと違う県の場合に警告する。
   1.7.1  旧形式のMY_CNTY("09,0908")が入力にあれば "0908" に直す。事前チェックが
          旧形式を「問題なし」としていた不具合を修正。値が空の既存タグは
          「無い」ものとして扱う。STATION_CALLSIGNの大文字小文字の違いを同じ局と
@@ -361,14 +364,18 @@ def normalize_record(fields, args, ctx, label):
                 conflict = not args.overwrite and mod.pair_conflict(*have, state)
                 if conflict:
                     w.append(f"[warn] {label}: 既存の{'MY_STATE' if have[0] else 'MY_CNTY'}="
-                             f"{have[0] or have[1]} が{entry['jarl']}と食い違うため、"
-                             f"もう片方を付与しません(--overwriteで置き換え)")
+                             f"{have[0] or have[1]} と{entry['jarl']}の県が違います。食い違う組になるため"
+                             f"もう片方は付与しません。--overwrite で両方を付け直せます")
                 if not conflict and set_field(fields, "MY_STATE", state, args.overwrite):
                     st["state_added"] += 1
                 cnty = digits if args.cnty_format == "plain" else f"{state},{digits}"
                 if not conflict and set_field(fields, "MY_CNTY", cnty, args.overwrite):
                     st["cnty_added"] += 1
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
+                got = get(fields, "MY_STATE").strip(), get(fields, "MY_CNTY").strip()
+                if mod.state_mismatch(*got):
+                    w.append(f"[warn] {label}: MY_STATE={got[0]} とMY_CNTY={got[1]} の県が違います。"
+                             f"--overwrite で両方を付け直せます")
     elif ctx["ref_table"] is not None:
         st["no_pota_ref"] += 1
 
@@ -465,6 +472,15 @@ def parse_locations(specs):
         k, v = s.split("=", 1)
         locs[k.strip().upper()] = v.strip()
     return locs
+
+
+def new_tq8_path(adif_path):
+    """まだ無い.tq8のパスを返す。署名済みで未送信かもしれないファイルは上書きしない"""
+    path, n = adif_path.with_suffix(".tq8"), 2
+    while path.exists():
+        path = adif_path.with_name(f"{adif_path.stem}-{n}.tq8")
+        n += 1
+    return path
 
 
 def build_tqsl_cmd(tqsl, adif_path, location, args, tq8_path=None):
@@ -656,7 +672,7 @@ def main():
     failed = False
     nothing = False
     for station, adif_path, location, n in jobs:
-        tq8 = adif_path.with_suffix(".tq8") if args.sign_only else None
+        tq8 = new_tq8_path(adif_path) if args.sign_only else None
         cmd = build_tqsl_cmd(tqsl or "tqsl", adif_path, location, args, tq8)
         if not do_tqsl:
             print(f"[dry-run] {mask_cmd(cmd)}", file=sys.stderr)
@@ -664,8 +680,6 @@ def main():
         print(f"[tqsl] {station}: {n}件を{'署名' if args.sign_only else 'アップロード'}中 ...",
               file=sys.stderr)
         print(f"[tqsl] {mask_cmd(cmd)}", file=sys.stderr)
-        # 前回分の.tq8は消さず、更新されたかどうかで成否を判定する
-        before = tq8.stat().st_mtime_ns if tq8 and tq8.exists() else None
         rc, out, err = run_tqsl(cmd, password, args.timeout)
         log = out_dir / f"{adif_path.stem}.tqsl.log"
         log.write_text(f"cmd: {mask_cmd(cmd)}\nexit: {rc}\n--- stdout ---\n{out}\n"
@@ -691,7 +705,7 @@ def main():
                   "       - それでも0件なら、TQSLで当該局の証明書のQSO開始/終了日を確認してください",
                   file=sys.stderr)
         elif rc in TQSL_OK_CODES:
-            if args.sign_only and (not tq8.exists() or tq8.stat().st_mtime_ns == before):
+            if args.sign_only and not tq8.exists():
                 failed = True
                 print(f"[error] {station}: exit={rc} ですが {tq8} が作成されていません  (ログ: {log})",
                       file=sys.stderr)

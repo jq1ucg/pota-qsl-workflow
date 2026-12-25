@@ -8,7 +8,8 @@ They are updated by hand, so check the version printed in a pasted log first.
 `python3 smarthamlog_lotw_upload.py -p POTA-REF.csv *.adi -o output --upload`
 - 2026-11-07..09: 329 QSOs (/0 247, /1 82) uploaded, exit 0.
 - `--sign-only` already records QSOs as signed, so a later `--upload` finds none
-  (exit 8). Upload directly, or add `--action all` (confirmed to work).
+  (exit 8). So an existing `.tq8` is never overwritten (`-2`, `-3` … is added).
+  Upload directly, or add `--action all` (confirmed to work).
 - Station Locations: `POTA-nAREA` from the `/n` suffix (0, 1, 2 exist);
   plain `JQ1UCG` has a separate home location.
 
