@@ -12,7 +12,7 @@ polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFに�
 
 オプション:
     -o, --output   出力ファイル名 (省略時: merged.adi)
-    --dedupe       CALL+QSO_DATE+TIME_ON+BAND+MODE が同一のレコードを重複除去
+    --dedupe       STATION_CALLSIGN+CALL+QSO_DATE+TIME_ON+BAND+MODE+SUBMODE が同一なら重複除去
     -a             各ファイルのヘッダ行 "POTA at JP-xxxx 公園名 on YYYY-MM-DD" から
                    "JP-xxxx 公園名" を抽出し、そのファイル内の各レコードに追加する
     -c COMMENT     任意の文字列を各レコードに追加する(-aの後ろに追加)
@@ -21,6 +21,10 @@ polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFに�
     --version      バージョン番号を表示して終了
 
 変更履歴:
+    1.2.0  --dedupe がSUBMODEやSTATION_CALLSIGNの異なる別のQSOを消す不具合を修正。
+           入力が1つも見つからないとき、空の出力で既存ファイルを上書きせず
+           エラーで終了する。長さが文字数で書かれたタグに追記すると異常終了
+           する不具合を修正。
     1.1.0  リポジトリ登録時の版(1.0.0 からの変更点は記録が残っていない)
 """
 
@@ -29,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -80,7 +84,10 @@ def add_field(record: str, tag_name: str, text: str, replace: bool = False) -> s
         byte_length = int(m.group(1))
         start = m.end()
         # ADIFの長さはバイト数なので、バイト単位で値を切り出す
-        old_value = record[start:].encode("utf-8")[:byte_length].decode("utf-8")
+        try:
+            old_value = record[start:].encode("utf-8")[:byte_length].decode("utf-8")
+        except UnicodeDecodeError:  # 長さが文字数で書かれている
+            old_value = record[start:start + byte_length]
         end = start + len(old_value)
         new_value = text if replace else f"{old_value} {text}"
         new_tag = f"<{tag_name}:{len(new_value.encode('utf-8'))}>{new_value}"
@@ -98,6 +105,8 @@ def dedupe_key(record: str):
         f.get("TIME_ON", ""),
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
+        f.get("SUBMODE", "").upper(),
+        f.get("STATION_CALLSIGN", "").upper(),
     )
 
 
@@ -162,6 +171,8 @@ def main():
 
     if skipped_files:
         print(f"警告: 見つからないファイルをスキップしました: {skipped_files}", file=sys.stderr)
+        if len(skipped_files) == len(args.files):
+            sys.exit("エラー: 入力ファイルが1つも無いため、出力せずに終了します")
 
     header = (
         f"ADIF Export merged by polo-merge-adif.py v{VERSION}\n"

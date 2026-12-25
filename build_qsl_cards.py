@@ -28,6 +28,7 @@ QSLカード印刷用スクリプト
   python3 build_qsl_cards.py 入力.adif --csv       # CSV(サマリ+明細)のみ作成
 
 CHANGELOG:
+    1.03 (2026-12-25) "JP-" 記載の有無の判定で、PoLoのCOMMENTSタグも見るよう修正。
     1.02 (2026-12-25) HL1/7K4XYZ のように、数字で始まるJAコールサイン(7J〜7N,
          8J〜8N)が後ろに付く場合、HL1 を局名と誤判定する不具合を修正。
     1.01 (2026-08-16) ADIFフィールド値の切り出しを文字数ベースから
@@ -41,7 +42,7 @@ CHANGELOG:
          (pivot_qso_for_glabels.py の normalize_call() と同じロジック)。
 """
 
-__version__ = "1.02"
+__version__ = "1.03"
 
 import argparse
 import csv
@@ -66,7 +67,7 @@ def pota_ref_without_comment_mark(fields):
     ref = fields.get("my_pota_ref", "").strip()
     if not ref:
         return False
-    comment = fields.get("comment", "")
+    comment = fields.get("comment", "") + " " + fields.get("comments", "")
     return "JP-" not in comment.upper()
 
 

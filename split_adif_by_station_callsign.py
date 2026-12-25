@@ -22,12 +22,13 @@ STATION_CALLSIGNタグが無い(または空の)レコードは警告を表示�
 オプション:
     input                 入力ADIFファイル(複数指定可)
     -o, --output-dir DIR  出力先ディレクトリ(省略時: output/。無ければ作成する)
-    --dedupe              CALL+QSO_DATE+TIME_ON+BAND+MODE が同一のレコードを重複除去
+    --dedupe              CALL+QSO_DATE+TIME_ON+BAND+MODE+SUBMODE が同一のレコードを重複除去
     --version             バージョン番号を表示して終了
 
 変更履歴:
     1.0.0  初版。STATION_CALLSIGNタグの値ごとにADIFを分割し、
            YYYYMMDD-STATION_CALLSIGN_lotw.adif として出力。
+    1.0.1  --dedupe がSUBMODEの異なる別のQSOを消す不具合を修正。
 """
 
 import argparse
@@ -36,7 +37,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -81,6 +82,7 @@ def dedupe_key(record: str):
         f.get("TIME_ON", ""),
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
+        f.get("SUBMODE", "").upper(),
     )
 
 

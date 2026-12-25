@@ -158,5 +158,88 @@ class PotaRef(ScriptCase):
         self.assertEqual(a.read_bytes().replace(b"<station_callsign:8>JQ1UCG/0 ", b""), raw)
 
 
+class MergeLeftovers(ScriptCase):
+    def test_dedupe_keeps_other_submode_and_station(self):
+        a = self.write("a.adi", adif(
+            qso(MODE="MFSK", SUBMODE="FT4", STATION_CALLSIGN="JQ1UCG/0"),
+            qso(MODE="MFSK", SUBMODE="JS8", STATION_CALLSIGN="JQ1UCG/0"),
+            qso(MODE="MFSK", SUBMODE="FT4", STATION_CALLSIGN="JQ1UCG/1"),
+            qso(MODE="MFSK", SUBMODE="FT4", STATION_CALLSIGN="JQ1UCG/0")))
+        for script in ("polo-merge-adif.py", "rumlogng-merge-adif.py"):
+            with self.subTest(script=script):
+                self.run_script(script, a, "--dedupe", "-o", "o.adi")
+                self.assertEqual(len(self.read_adif("o.adi")), 3)
+
+    def test_character_counted_length_does_not_crash(self):
+        a = self.write("a.adi", "x <EOH>\n<CALL:6>JA1AAA <COMMENTS:2>公園 <BAND:3>40m <EOR>\n")
+        self.run_script("polo-merge-adif.py", a, "-c", "TU", "-o", "o.adi")
+        r = self.read_adif("o.adi")[0]
+        self.assertEqual((r["COMMENTS"], r["BAND"]), ("公園 TU", "40m"))
+
+    def test_all_inputs_missing_keeps_old_output(self):
+        o = self.write("o.adi", "old")
+        self.run_script("polo-merge-adif.py", "none.adi", "-o", o, rc=1)
+        self.assertEqual(o.read_text(encoding="utf-8"), "old")
+
+    def test_empty_tag_counts_as_missing(self):
+        a = self.write("a.adi", "x <EOH>\n<CALL:6>JA1AAA <MY_POTA_REF:7>JP-1338 "
+                                "<my_state:0> <my_cnty:0> <station_callsign:0> <EOR>\n")
+        self.run_script("rumlogng-merge-adif.py", a, "-s", "JQ1UCG/0", "-o", "o.adi")
+        self.assertEqual(self.read_adif("o.adi")[0]["STATION_CALLSIGN"], "JQ1UCG/0")
+        self.run_script("polo-lotw-fill.py", a, "-p", FIXTURES / "pota-ref.csv", "-o", "o.adi")
+        r = self.read_adif("o.adi")[0]
+        self.assertEqual((r["MY_STATE"], r["MY_CNTY"]), ("09", "09015"))
+
+
+class LeftoverSplitAndSmart(ScriptCase):
+    def test_split_dedupe_keeps_other_submode(self):
+        a = self.write("a.adi", adif(*(qso(MODE="MFSK", SUBMODE=m, STATION_CALLSIGN="JQ1UCG/0")
+                                       for m in ("FT4", "JS8", "FT4"))))
+        self.run_script("split_adif_by_station_callsign.py", a, "--dedupe", "-o", "out")
+        out = next((self.tmp / "out").iterdir())
+        self.assertEqual(out.read_text(encoding="utf-8").lower().count("<eor>"), 2)
+
+    def test_smarthamlog_fills_empty_tags(self):
+        a = self.write("a.adi", adif(qso(MY_POTA_REF="JP-1338", STATION_CALLSIGN="JQ1UCG/0",
+                                         MY_STATE="", MY_CNTY="")))
+        self.assertIn("<my_state:0>", a.read_text(encoding="utf-8").lower())
+        self.run_script("smarthamlog_lotw_upload.py", a, "-p", FIXTURES / "pota-ref.csv", "-o", "o")
+        r = self.read_adif(str(next((self.tmp / "o").glob("*.adif")).relative_to(self.tmp)))[0]
+        self.assertEqual((r["MY_STATE"], r["MY_CNTY"]), ("09", "09015"))
+
+
+class StateCntyPair(ScriptCase):
+    """既存のMY_STATE/MY_CNTYの片方だけに、食い違う相手を付けない"""
+
+    def test_pair(self):
+        for script in ("polo-lotw-fill.py", "smarthamlog_lotw_upload.py"):
+            for have, want in (({"MY_STATE": "10"}, ("10", None)),
+                               ({"MY_CNTY": "100108"}, (None, "100108")),
+                               ({"MY_STATE": "09"}, ("09", "09015")),
+                               ({"MY_CNTY": "09015"}, ("09", "09015"))):
+                with self.subTest(script=script, have=have):
+                    a = self.write("a.adi", adif(qso(
+                        MY_POTA_REF="JP-1338", STATION_CALLSIGN="JQ1UCG/0", **have)))
+                    r = self.run_script(script, a, "-p", FIXTURES / "pota-ref.csv", "-o", "o")
+                    out = self.tmp / "o"
+                    rel = "o" if out.is_file() else str(next(out.glob("*.adif")).relative_to(self.tmp))
+                    rec = self.read_adif(rel)[0]
+                    if out.is_file():
+                        out.unlink()
+                    self.assertEqual((rec.get("MY_STATE"), rec.get("MY_CNTY")), want)
+                    self.assertEqual("食い違" in r.stderr, None in want)
+
+
+class QslLeftovers(ScriptCase):
+    def test_per_label_zero_is_rejected(self):
+        a = self.write("a.csv", "CALL\nJA1AAA\n")
+        r = self.run_script("pivot_qso_for_glabels.py", a, "--per-label", "0", rc=2)
+        self.assertIn("1以上", r.stderr)
+
+    def test_polo_comments_field_is_read(self):
+        f = load("build_qsl_cards.py").pota_ref_without_comment_mark
+        self.assertFalse(f({"my_pota_ref": "JP-1338", "comments": "POTA JP-1338"}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
 オプション:
   input                 入力ADIFファイル(複数指定可・省略時は標準入力)
   -o, --output          出力先ファイルパス(省略時は標準出力)
-  --dedupe              CALL+QSO_DATE+TIME_ON+BAND+MODE が同一のレコードを重複除去
+  --dedupe              STATION_CALLSIGN+CALL+QSO_DATE+TIME_ON+BAND+MODE+SUBMODE が同一なら重複除去
   --pota-field NAME      検証対象のPOTAタグ名 (default: my_pota_ref)
                         (タグ有無の集計・警告表示にのみ使用。値の変更は行わない)
   -s, --station-callsign CALLSIGN
@@ -75,6 +75,8 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
   1.6.0  -scのMY_CNTYを "10,100108" 形式から "100108" 形式に変更(旧形式は
          TQSL 2.8.6が拒否する)。末尾の英字(JCG09015C等)はMY_CNTYに含めない。
          STATEとAJACODEの先頭2桁が食い違う場合はエラーで終了する。
+  1.7.0  --dedupe がSUBMODEやSTATION_CALLSIGNの異なる別のQSOを消す不具合を修正。
+         値が空の既存タグ(<my_state:0>等)は「無い」ものとして扱う。
 """
 
 import argparse
@@ -82,7 +84,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -127,6 +129,8 @@ def dedupe_key(record: str):
         f.get("TIME_ON", ""),
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
+        f.get("SUBMODE", "").upper(),
+        f.get("STATION_CALLSIGN", "").upper(),
     )
 
 
@@ -153,11 +157,11 @@ def remove_field(record: str, tag: str) -> str:
 
 def set_field(record: str, tag: str, value: str, existing_fields: dict, force: bool, counts: dict) -> str:
     """タグを付与する。既にrecordにtagが存在する場合、forceがFalseならスキップして
-    そのまま返し、forceがTrueなら除去したうえで新しい値のタグを先頭に付与する。
-    存在しない場合は常に先頭に付与する。countsにタグごとの追加/上書き/スキップ件数を積算する。"""
+    そのまま返し、forceがTrueなら除去したうえで新しい値のタグを末尾に付与する。
+    存在しない場合は常に末尾に付与する。countsにタグごとの追加/上書き/スキップ件数を積算する。"""
     tag_u = tag.upper()
     c = counts.setdefault(tag_u, {"added": 0, "overwritten": 0, "skipped": 0})
-    if tag_u in existing_fields:
+    if existing_fields.get(tag_u, "").strip():  # 値が空のタグは無いものとして扱う
         if not force:
             c["skipped"] += 1
             return record

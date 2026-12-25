@@ -98,6 +98,9 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
+  1.9.0  MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
+         もう片方を付与せず警告する(polo-lotw-fill.py 1.5.0以降が必要)。
+         値が空の既存タグは「無い」ものとして付与する。
   1.8.0  入力に既にある "09,0908" 形式のMY_CNTYを、--cnty-format plain(既定)では
          "0908" に直して出力する。事前チェックがこの形式を見逃す不具合を修正。
          複数行ある公園の選択順を polo-lotw-fill.py 1.4.0 と統一(県マーカー、
@@ -149,7 +152,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -217,9 +220,9 @@ def get(fields, tag, default=""):
 
 def set_field(fields, tag, value, overwrite=True):
     """tagがあれば置換(overwrite時)、無ければ末尾に追加。変更したらTrue"""
-    for i, (t, _) in enumerate(fields):
+    for i, (t, old) in enumerate(fields):
         if t == tag:
-            if overwrite:
+            if overwrite or not old.strip():
                 fields[i] = (tag, value)
                 return True
             return False
@@ -274,8 +277,8 @@ def load_fill_module():
     spec = importlib.util.spec_from_file_location("polo_lotw_fill", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    if tuple(int(x) for x in mod.VERSION.split(".")) < (1, 4, 0):
-        sys.exit(f"[error] polo-lotw-fill.py は 1.4.0 以降が必要です(現在 {mod.VERSION}): {path}")
+    if tuple(int(x) for x in mod.VERSION.split(".")) < (1, 5, 0):
+        sys.exit(f"[error] polo-lotw-fill.py は 1.5.0 以降が必要です(現在 {mod.VERSION}): {path}")
     return mod
 
 
@@ -344,10 +347,16 @@ def normalize_record(fields, args, ctx, label):
                          f"MY_STATE/MY_CNTYを付与できません")
             else:
                 state = digits[:2]
-                if set_field(fields, "MY_STATE", state, args.overwrite):
+                have = get(fields, "MY_STATE").strip(), get(fields, "MY_CNTY").strip()
+                conflict = not args.overwrite and mod.pair_conflict(*have, state)
+                if conflict:
+                    w.append(f"[warn] {label}: 既存の{'MY_STATE' if have[0] else 'MY_CNTY'}="
+                             f"{have[0] or have[1]} が公園REF {park} の{entry['jarl']}と食い違うため、"
+                             f"もう片方を付与しません(--overwriteで置き換え)")
+                if not conflict and set_field(fields, "MY_STATE", state, args.overwrite):
                     st["state_added"] += 1
                 cnty = digits if args.cnty_format == "plain" else f"{state},{digits}"
-                if set_field(fields, "MY_CNTY", cnty, args.overwrite):
+                if not conflict and set_field(fields, "MY_CNTY", cnty, args.overwrite):
                     st["cnty_added"] += 1
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
     elif ctx["ref_table"] is not None:

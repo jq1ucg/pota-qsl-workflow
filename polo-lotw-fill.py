@@ -47,6 +47,9 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.5.0  MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
+         もう片方を付与せず警告する(食い違う組はTQSLが拒否する)。
+         値が空の既存タグ(<my_state:0>等)は「無い」ものとして扱う。
   1.4.0  複数行ある公園REFを STATION_CALLSIGN の "/n" でも絞り込むようにした。
          県マーカーに一致する行が複数ある場合、無警告で先頭行を使わず
          -c/--choice、"/n" の順に絞り込み、決まらなければ警告する。
@@ -73,7 +76,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -155,6 +158,19 @@ def describe_choices(choices, ref_table):
         csv_line = format_ref_entry_csv_line(park, candidates[idx - 1])
         lines.append(f"[info] -c/--choice指定: {{'{park}': {idx}}} は、{csv_line} を使用")
     return lines
+
+
+def pair_conflict(state, cnty, my_state):
+    """MY_STATE/MY_CNTYの片方だけが既存で、県番号がmy_stateと違えばTrue"""
+    if bool(state) == bool(cnty):
+        return False
+    return (state or cnty[:2]) != my_state
+
+
+def tag_value(record, tag):
+    """タグの値を返す(無い、または空なら空文字)。ASCII値のタグ用"""
+    m = re.search(rf"<{re.escape(tag)}:(\d+)(?::[A-Za-z]+)?>", record, re.IGNORECASE)
+    return record[m.end():][:int(m.group(1))].strip() if m else ""
 
 
 def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, station=""):
@@ -342,22 +358,28 @@ def main():
             continue
 
         new_record = record
-        has_state = bool(MY_STATE_TAG_RE.search(record))
-        has_cnty = bool(MY_CNTY_TAG_RE.search(record))
+        has_state = tag_value(record, "my_state")
+        has_cnty = tag_value(record, "my_cnty")
+        conflict = not args.overwrite and pair_conflict(has_state, has_cnty, my_state)
+        if conflict:
+            warnings.append(
+                f"[warn] {qso_label}: 既存の{'MY_STATE' if has_state else 'MY_CNTY'}="
+                f"{has_state or has_cnty} が公園REF {park} の{entry['jarl']}と食い違うため、"
+                f"もう片方を付与しません(--overwriteで置き換え)")
 
-        if has_state and not args.overwrite:
+        if conflict or (has_state and not args.overwrite):
             stats["skipped_existing"] += 1
         else:
             new_record = replace_or_append_field(new_record, "my_state", my_state, MY_STATE_TAG_RE)
             stats["state_added"] += 1
 
-        if has_cnty and not args.overwrite:
+        if conflict or (has_cnty and not args.overwrite):
             pass
         else:
             new_record = replace_or_append_field(new_record, "my_cnty", my_cnty, MY_CNTY_TAG_RE)
             stats["cnty_added"] += 1
 
-        has_jarl = bool(jarl_tag_re.search(new_record))
+        has_jarl = tag_value(new_record, args.jarl_field)
         if has_jarl and not args.overwrite:
             pass
         else:
