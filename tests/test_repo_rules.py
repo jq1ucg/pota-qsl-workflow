@@ -27,7 +27,7 @@ class Rules(ScriptCase):
                     self.run_script(name, "--help")
 
     def test_scripts_are_indexed(self):
-        for doc in ("CLAUDE.md", "docs/claude/scripts.md"):
+        for doc in ("CLAUDE.md", "docs/scripts.md"):
             text = (ROOT / doc).read_text(encoding="utf-8")
             for name in SCRIPTS:
                 with self.subTest(doc=doc, script=name):

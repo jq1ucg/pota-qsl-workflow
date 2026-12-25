@@ -1,0 +1,3 @@
+<config><field Id="JA_PREFECTURE"><enums><enum value="09"/><enum value="16"/></enums></field>
+<field Id="JA_CITY_GUN_KU"><enums dependency="09"><enum value="0908"/></enums>
+<enums dependency="16"><enum value="1699"/></enums></field></config>

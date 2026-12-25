@@ -98,15 +98,17 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
-  1.9.0  MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
-         もう片方を付与せず警告する(polo-lotw-fill.py 1.5.0以降が必要)。
-         値が空の既存タグは「無い」ものとして付与する。
-  1.8.0  入力に既にある "09,0908" 形式のMY_CNTYを、--cnty-format plain(既定)では
-         "0908" に直して出力する。事前チェックがこの形式を見逃す不具合を修正。
-         複数行ある公園の選択順を polo-lotw-fill.py 1.4.0 と統一(県マーカー、
-         -c/--choice、"/n" の順。1.4.0以降が必要)。
-         --sign-only で前回の .tq8 が残っていると、作成失敗を成功と誤判定する
-         不具合を修正。config.xmlが壊れている場合はチェックを省略して続行する。
+  1.10.0 MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
+         もう片方を付与せず警告する(polo-lotw-fill.py 1.6.0以降が必要。古い場合は
+         エラーで知らせる)。--sign-only で前回の .tq8 が残っていると、作成失敗を
+         成功と誤判定する不具合を修正。config.xmlが壊れている場合はチェックを
+         省略して続行する。終了コード8の説明に「QSOデータの誤り」を追加。
+         (1.8.0/1.9.0は統合前の別ブランチの版。その修正もすべて含む)
+  1.7.1  旧形式のMY_CNTY("09,0908")が入力にあれば "0908" に直す。事前チェックが
+         旧形式を「問題なし」としていた不具合を修正。値が空の既存タグは
+         「無い」ものとして扱う。STATION_CALLSIGNの大文字小文字の違いを同じ局と
+         して扱う。COMMENTの "(JP-XX)" をエリアによる行選択より優先する。
+         不正なFREQやTQSLの出力の文字コードで異常終了する不具合を修正。
   1.7.0  --cnty-formatの既定を plain に変更(MY_STATE=09, MY_CNTY=0908)。
          TQSL 2.8.6 の config.xml で JA_PREFECTURE は2桁の県番号、
          JA_CITY_GUN_KU は県番号ごと(dependency)の接頭辞なしコードと確認したため。
@@ -152,7 +154,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -219,7 +221,8 @@ def get(fields, tag, default=""):
 
 
 def set_field(fields, tag, value, overwrite=True):
-    """tagがあれば置換(overwrite時)、無ければ末尾に追加。変更したらTrue"""
+    """tagがあれば置換(overwrite時、または既存の値が空の時)、無ければ末尾に追加。
+    変更したらTrue"""
     for i, (t, old) in enumerate(fields):
         if t == tag:
             if overwrite or not old.strip():
@@ -261,7 +264,7 @@ def fix_freq(freq: str, band: str):
             head, *rest = new.split(".")
             new = head + "." + "".join(rest)  # 7.005.5 -> 7.0055
             msg = f"FREQ修正 '{orig}' -> '{new}'"
-        else:
+        if not re.fullmatch(r"\d+(\.\d+)?", new):
             return None, f"FREQ '{orig}' は数値として不正なため削除"
     rng = BAND_RANGES.get(band.upper())
     if rng and not (rng[0] <= float(new) <= rng[1]):
@@ -277,8 +280,8 @@ def load_fill_module():
     spec = importlib.util.spec_from_file_location("polo_lotw_fill", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    if tuple(int(x) for x in mod.VERSION.split(".")) < (1, 5, 0):
-        sys.exit(f"[error] polo-lotw-fill.py は 1.5.0 以降が必要です(現在 {mod.VERSION}): {path}")
+    if tuple(int(x) for x in mod.VERSION.split(".")) < (1, 6, 0):
+        sys.exit(f"[error] polo-lotw-fill.py は 1.6.0 以降が必要です(現在 {mod.VERSION}): {path}")
     return mod
 
 
@@ -295,6 +298,13 @@ def normalize_record(fields, args, ctx, label):
         return f"QSO_DATE が不正です: {get(fields, 'QSO_DATE')}"
     if not re.fullmatch(r"\d{4}(\d{2})?", get(fields, "TIME_ON")):
         return f"TIME_ON が不正です: {get(fields, 'TIME_ON')}"
+
+    set_field(fields, "STATION_CALLSIGN", get(fields, "STATION_CALLSIGN").strip().upper())
+
+    # --- 旧形式のMY_CNTY("11,1101")。TQSL 2.8.6は受け付けない
+    m_cnty = re.fullmatch(r"\d{2},(\d+)", get(fields, "MY_CNTY").strip())
+    if m_cnty and args.cnty_format == "plain":
+        set_field(fields, "MY_CNTY", m_cnty.group(1))
 
     # --- FREQ修正
     if get(fields, "FREQ"):
@@ -330,7 +340,7 @@ def normalize_record(fields, args, ctx, label):
 
     # --- MY_STATE / MY_CNTY / JCC (POTA-REF.csv 突合)
     if ctx["ref_table"] is not None and get(fields, pota_tag):
-        park = get(fields, pota_tag).split(",")[0].strip().upper()
+        park = ctx["fill"].first_park_ref(get(fields, pota_tag))
         cands = ctx["ref_table"].get(park)
         if not cands:
             st["unmatched_park"] += 1
@@ -351,7 +361,7 @@ def normalize_record(fields, args, ctx, label):
                 conflict = not args.overwrite and mod.pair_conflict(*have, state)
                 if conflict:
                     w.append(f"[warn] {label}: 既存の{'MY_STATE' if have[0] else 'MY_CNTY'}="
-                             f"{have[0] or have[1]} が公園REF {park} の{entry['jarl']}と食い違うため、"
+                             f"{have[0] or have[1]} が{entry['jarl']}と食い違うため、"
                              f"もう片方を付与しません(--overwriteで置き換え)")
                 if not conflict and set_field(fields, "MY_STATE", state, args.overwrite):
                     st["state_added"] += 1
@@ -361,10 +371,6 @@ def normalize_record(fields, args, ctx, label):
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
     elif ctx["ref_table"] is not None:
         st["no_pota_ref"] += 1
-
-    m = re.fullmatch(r"(\d{2}),(\1\d+)", get(fields, "MY_CNTY").strip())
-    if m and args.cnty_format == "plain":
-        set_field(fields, "MY_CNTY", m.group(2))
 
     return None
 
@@ -615,7 +621,7 @@ def main():
         adif_path = out_dir / f"{today}-{safe}_lotw.adif"
         adif_path.write_text(build_header(station) + "".join(format_record(f) for f in recs),
                              encoding="utf-8")
-        m_area = re.search(r"/(\d)$", station)
+        m_area = re.search(r"/(\d)(?:/|$)", station)
         if station.upper() in locs:
             location = locs[station.upper()]
         elif m_area or "{area}" not in args.location_template:

@@ -14,8 +14,10 @@ QSLカード印刷用スクリプト
 4. glabelsでの差し込み印刷用にCSVも作成できる
    - output/qsl_cards.csv       : 局ごとに1行の全局サマリCSV
    - output/detail/<CALL>.csv   : 局ごとに1交信1行の明細CSV
-   いずれもQSO_COMMENT列には、ADIFのmy_pota_refフィールドの値から
-   "MY POTA ACT REF# JP-XXXX" (全て大文字) を入れる(my_pota_refが無いQSOは空欄)
+   いずれもQSO_COMMENT列には、ADIFのstation_callsignフィールドと
+   my_pota_refフィールドの値から "JQ1UCG/1 MY POTA ACT REF# JP-XXXX"
+   (自局コールサイン+POTA公園情報、全て大文字) を入れる
+   (my_pota_refが無いQSOは空欄、station_callsignが無い場合はPOTA公園情報のみ)
 5. 画面表示した内容は、以下のファイルにも同時出力する
    - output/ADIF-Summary-YYYYMMDD-HHMM.txt  (--adif実行時)
    - output/CSV-Summary-YYYYMMDD-HHMM.txt   (--csv実行時)
@@ -26,11 +28,18 @@ QSLカード印刷用スクリプト
   python3 build_qsl_cards.py 入力.adif            # ADIF・CSV両方を作成
   python3 build_qsl_cards.py 入力.adif --adif      # 局ごとADIFファイルのみ作成
   python3 build_qsl_cards.py 入力.adif --csv       # CSV(サマリ+明細)のみ作成
+  python3 build_qsl_cards.py 入力.adif --clean     # detail/に残る前回の局のCSVを削除
 
 CHANGELOG:
-    1.03 (2026-12-25) "JP-" 記載の有無の判定で、PoLoのCOMMENTSタグも見るよう修正。
-    1.02 (2026-12-25) HL1/7K4XYZ のように、数字で始まるJAコールサイン(7J〜7N,
-         8J〜8N)が後ろに付く場合、HL1 を局名と誤判定する不具合を修正。
+    1.04 (2026-12-25) "JP-" 記載の有無の判定で、PoLoのCOMMENTSタグも見るよう修正。
+    1.03 (2026-12-24) detail/に前回の局のCSVが残っている場合に警告する(ラベルに混ざる
+         ため)。--clean で削除できる。KH0/7K1AAAやVK9X/JA1AAAの局の判定を修正。
+         改行・行末空白を含む値で長さがずれる不具合を修正。標準入力("-")に対応。
+    1.02 (2026-09-11) pota_comment()がQSO_COMMENTにstation_callsign
+         (自局コールサイン、例: JQ1UCG/1)も含めるよう改修。従来は
+         my_pota_refのPOTA公園情報のみだったが、印刷したQSLカードから
+         どの自局コールサインで運用したQSOかも判別できるようにした
+         (station_callsignが無い場合は従来通りPOTA公園情報のみ)。
     1.01 (2026-08-16) ADIFフィールド値の切り出しを文字数ベースから
          バイト数(UTF-8)ベースに修正。日本語などマルチバイト文字を
          含むフィールド(例: COMMENT)があると、文字数ベースのスライスでは
@@ -42,12 +51,13 @@ CHANGELOG:
          (pivot_qso_for_glabels.py の normalize_call() と同じロジック)。
 """
 
-__version__ = "1.03"
+__version__ = "1.04"
 
 import argparse
 import csv
 import os
 import re
+import sys
 from collections import defaultdict
 from datetime import datetime
 
@@ -57,9 +67,18 @@ EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 
 
 def pota_comment(fields):
-    """my_pota_refフィールドの値から "MY POTA ACT REF# JP-XXXX" (全て大文字) を返す。無ければ空文字"""
+    """my_pota_refとstation_callsignフィールドの値から
+    "JQ1UCG/1 MY POTA ACT REF# JP-XXXX" (全て大文字) を返す。
+    my_pota_refが無ければ空文字。station_callsignが無ければ従来通り
+    "MY POTA ACT REF# JP-XXXX" のみを返す。
+    """
     ref = fields.get("my_pota_ref", "").strip()
-    return f"My POTA Act Ref# {ref}".upper() if ref else ""
+    if not ref:
+        return ""
+    station = fields.get("station_callsign", "").strip()
+    if station:
+        return f"{station} My POTA Act Ref# {ref}".upper()
+    return f"My POTA Act Ref# {ref}".upper()
 
 
 def pota_ref_without_comment_mark(fields):
@@ -71,19 +90,40 @@ def pota_ref_without_comment_mark(fields):
     return "JP-" not in comment.upper()
 
 
+def trim_record(chunk):
+    """レコード前後の空白を除く。最後の値に含まれる空白・改行は、長さの表記と
+    ずれないよう残す。"""
+    data = chunk.lstrip().encode("utf-8")
+    end = len(data.rstrip())
+    for m in TAG_RE_BYTES.finditer(data):
+        end = max(end, m.end() + int(m.group(2)))
+    return data[:end].decode("utf-8", errors="replace")
+
+
+def leftover_details(detail_dir, calls):
+    """detail/に残る、今回の入力に無い局のCSV。放置するとpivot_qso_for_glabels.pyで
+    前回の局がラベルに混ざる。"""
+    current = {f"{call}.csv" for call in calls}
+    return sorted(n for n in os.listdir(detail_dir) if n.endswith(".csv") and n not in current)
+
+
 def load_records(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        data = f.read()
+    if path == "-":
+        data = sys.stdin.buffer.read()
+    else:
+        with open(path, "rb") as f:
+            data = f.read()
+    data = data.decode("utf-8-sig", errors="replace")
 
     m = EOH_RE.search(data)
     if m:
-        header = data[: m.end()]
+        header = re.sub(r"\r?\n", "\r\n", data[: m.end()])
         body = data[m.end():]
     else:
         header = "<EOH>"
         body = data
 
-    records = [r.strip() for r in EOR_RE.split(body) if r.strip()]
+    records = [trim_record(r) for r in EOR_RE.split(body) if r.strip()]
     return header, records
 
 
@@ -105,11 +145,10 @@ def parse_fields(record):
     return fields
 
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・8Jのような数字+英字) + 数字1桁 + 英字1〜4文字
-# (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
-#  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
-#  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z])[0-9][A-Z]{1,4}$")
+# 「本来のコールサインらしい形式」判定用: プレフィックス + 数字1桁 + サフィックス(末尾は英字)。
+# 7K1AAA・8J1TEST・3D2AB・E51ABのように数字を含むプレフィックスや、8N100Aのように数字を
+# 含むサフィックスにも対応する。"HL1"のような国別プレフィックスだけの符号とは一致しない。
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z0-9]{0,6}[A-Z]$")
 
 
 def base_call(call):
@@ -133,8 +172,8 @@ def base_call(call):
     p0_is_call = bool(GENERIC_CALL_RE.match(p0))
     p1_is_call = bool(GENERIC_CALL_RE.match(p1))
 
-    if p1_is_call and not p0_is_call:
-        # 例: HL1/JK1MGC → JK1MGC (プレフィックス側は本来のコールサイン形式でない)
+    if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
+        # 例: HL1/JK1MGC、VK9X/JK1MGC → JK1MGC (両方が形式に合う場合は長い方)
         return p1
     # 例: JQ1UCG/1, JQ1UCG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
     return p0
@@ -148,10 +187,13 @@ def sort_qso_key(entry):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("input", help="入力ADIFファイル")
+    parser.add_argument("input", help="入力ADIFファイル(- で標準入力)")
     parser.add_argument("-o", "--outdir", default="output", help="出力先ディレクトリ (既定値: output)")
     parser.add_argument("--adif", action="store_true", help="局ごとのADIFファイルを作成する")
     parser.add_argument("--csv", action="store_true", help="glabels用CSVファイルを作成する")
+    parser.add_argument("--clean", action="store_true",
+                         help="出力先のdetail/に残る、今回の入力に無い局のCSVを削除する"
+                              "(未指定時は警告のみ)")
     args = parser.parse_args()
 
     # どちらのオプションも指定されなければ両方作成する
@@ -161,11 +203,13 @@ def main():
     header, records = load_records(args.input)
     os.makedirs(args.outdir, exist_ok=True)
 
+    no_call = 0
     groups = defaultdict(list)  # base_call -> [{"raw": record, "fields": {...}}, ...]
     for r in records:
         fields = parse_fields(r)
         call = fields.get("call", "")
         if not call:
+            no_call += 1
             continue
         key = base_call(call)
         groups[key].append({"raw": r, "fields": fields})
@@ -188,6 +232,8 @@ def main():
 
     log_both(f"バージョン: {__version__}")
     log_both(f"総QSO数: {len(records)}")
+    if no_call:
+        log_both(f"CALLが無いため除外: {no_call}")
     log_both(f"局数(uniq): {len(groups)}")
     log_both(f"出力先: {os.path.abspath(args.outdir)}")
     log_both("-" * 60)
@@ -197,10 +243,10 @@ def main():
 
         if do_adif:
             outpath = os.path.join(args.outdir, f"{call}.adif")
-            with open(outpath, "w", encoding="utf-8", newline="\r\n") as f:
-                f.write(header + "\n\n")
+            with open(outpath, "w", encoding="utf-8", newline="") as f:
+                f.write(header + "\r\n\r\n")
                 for e in entries:
-                    f.write(e["raw"] + " <eor>\n")
+                    f.write(e["raw"] + " <eor>\r\n")
             log_adif(f"{call:12s} {len(entries):4d}件 -> {call}.adif")
 
         if do_csv:
@@ -218,6 +264,16 @@ def main():
         csv_path = os.path.join(args.outdir, "qsl_cards.csv")
         detail_dir = os.path.join(args.outdir, "detail")
         os.makedirs(detail_dir, exist_ok=True)
+        leftovers = leftover_details(detail_dir, groups)
+        if leftovers and args.clean:
+            for filename in leftovers:
+                os.remove(os.path.join(detail_dir, filename))
+            log_csv(f"以前の明細CSVを削除: {len(leftovers)}ファイル")
+        elif leftovers:
+            print(f"[warn] {detail_dir} に今回の入力に無い局のCSVが{len(leftovers)}件残っています: "
+                  f"{', '.join(leftovers[:5])}{' ほか' if len(leftovers) > 5 else ''}\n"
+                  f"       このままpivot_qso_for_glabels.pyに渡すとラベルに混ざります。"
+                  f"--clean で削除するか、別の -o を指定してください", file=sys.stderr)
 
         with open(csv_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f)

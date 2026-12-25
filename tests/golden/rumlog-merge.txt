@@ -1,0 +1,20 @@
+$ rumlogng-merge-adif.py rumlog.adi --dedupe
+[exit 0]
+--- stdout
+ADIF Export converted by rumlogng-merge-adif.py v{VERSION}
+<PROGRAMID:19>rumlogng-merge-adif
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<call:6>JA1QRA<qso_date:8>20260801<time_on:4>0300<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181<station_callsign:8>JS1QSL/9<comment:12>交信感謝 <eor>
+
+<call:8>JG2QRI/2<qso_date:8>20260801<time_on:4>0301<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59<my_pota_ref:7>JP-1181 <eor>
+
+<call:6>JH4QRJ<qso_date:8>20260801<time_on:4>0302<band:3>20m<mode:3>SSB<rst_sent:2>59<rst_rcvd:2>59 <eor>
+
+
+--- stderr
+  読込: rumlog.adi (4件 / 採用3件)
+完了(v{VERSION}): 総レコード数 4 件 / 出力 3 件 (重複除去 1 件) / my_pota_refあり 3 件 / my_pota_refなし 1 件
+

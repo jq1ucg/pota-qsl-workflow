@@ -1,0 +1,346 @@
+$ polo-merge-adif.py polo1.adi polo2.adi --dedupe
+[exit 0]
+--- stderr
+  読込: polo1.adi (2件)
+  読込: polo2.adi (6件)
+
+完了: merged.adi に 7件を出力しました(重複 1件を除去)
+
+$ polo-lotw-fill.py merged.adi -p POTA-REF.csv -o filled.adi
+[exit 0]
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (2件)
+[warn] レコード4(POTA JP-0209): 候補を1行に絞れないため、先頭候補を使用 (栃木県架空市 JCC1599)。-c/--choiceで指定できます
+[warn] レコード5: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+[warn] レコード6: my_pota_refタグなし
+完了(v{VERSION}): 総レコード数 7 件 / MY_STATE付与 4 件 / MY_CNTY付与 4 件 / jccjcgaja付与 4 件 / my_pota_refタグなし 1 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 1 件 / 旧形式MY_CNTYの修正 1 件 / 警告 3 件
+[info] 出力ファイルに書き込み完了: filled.adi
+
+$ polo_build_qsl_cards.py filled.adi -s JS1QSL -a -L --parks-json parks.json
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+総QSO数: 7
+局数(uniq): 5
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          2件 -> JA1QRA.adif
+JA1QRA          2件
+JE2QRB          1件 -> JE2QRB.adif
+JE2QRB          1件  #POTA番号なし：20260802
+JF3QRD          2件 -> JF3QRD.adif
+JF3QRD          2件  #POTA番号なし：20260802
+JK1QRC          1件 -> JK1QRC.adif
+JK1QRC          1件  #POTA番号なし：20260801
+W1QRE           1件 -> W1QRE.adif
+W1QRE           1件  #POTA番号なし：20260802
+------------------------------------------------------------
+[warn] JA1QRA QSO2(20260802 020000): 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用します
+[warn] JE2QRB QSO1(20260802 020100): 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用します
+[warn] JF3QRD QSO1(20260802 020200): 公園REF JP-9999 がpota.app APIに見つからないためSTATION_CALLSIGNを補完できません
+[warn] JF3QRD QSO2(20260802 020300): station_callsignタグもmy_pota_refタグも無いため補完できません
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (5ファイル)
+サマリ出力: output/ADIF-Summary-{NOW}.txt
+サマリ出力: output/CSV-Summary-{NOW}.txt
+
+--- stderr
+[info] 公園情報キャッシュを使用: parks.json
+
+$ fetch_jarl_noqsl.py --url file://{DIR}/noqsl.html -o exclude.txt
+[exit 0]
+--- stderr
+fetch_jarl_noqsl.py version {VERSION}
+取得日時表記: 2026年8月1日現在
+個別コールサイン: 2件
+JARL開設局: 20件
+出力先: exclude.txt
+
+$ pivot_qso_for_glabels.py output/detail --per-label 2 --exclude-file exclude.txt -o labels.csv
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+入力ファイル数: 5
+除外局数: 2  (除外リスト: exclude.txt)
+局数: 3
+出力ラベル数(行数): 3  (1ラベルあたり最大2QSO)
+出力先: labels.csv
+
+$ pivot_qso_for_glabels.py output/detail --per-label 2 -c labels > list.txt
+[exit 0]
+$ sort_pivot_list.py list.txt
+[exit 0]
+--- stdout
+  JA1QRA.2.csv  (1ラベル)(2QSO)
+  JF3QRD.2.csv  (1ラベル)(2QSO)
+  JE2QRB.2.csv  (1ラベル)(1QSO)
+  JK1QRC.2.csv  (1ラベル)(1QSO)
+  W1QRE.2.csv   (1ラベル)(1QSO)
+
+--- stderr
+
+合計 5 件中 5 件を表示(ソート基準: ラベル数優先)
+
+$ sort_pivot_list.py list.txt --by qso --top 1
+[exit 0]
+--- stdout
+  JA1QRA.2.csv  (1ラベル)(2QSO)
+
+--- stderr
+
+合計 5 件中 1 件を表示(ソート基準: QSO数優先)
+
+$ find_non_ja_calls.py labels
+[exit 0]
+--- stdout
+JAコールサインパターンに一致しないファイル (1件):
+  W1QRE.2.csv	(判定文字列: 'W1QRE')
+
+=== exclude.txt
+# JARL「QSLカード受け取りを希望しない局リスト」(2026年8月1日現在)
+# 取得元: file://{DIR}/noqsl.html
+# fetch_jarl_noqsl.py version {VERSION}
+# pivot_qso_for_glabels.py --exclude-file で読み込む除外リスト
+#
+# --- 個別コールサイン (2件) ---
+JA1QRA
+JF3QRD
+#
+# --- JARL開設局 (20件) ---
+# 中央局(JA1RL)・地方局(JA*RL)・補助局(JA*YRL)
+JA0RL
+JA1RL
+JA2RL
+JA3RL
+JA4RL
+JA5RL
+JA6RL
+JA7RL
+JA8RL
+JA9RL
+JA0YRL
+JA1YRL
+JA2YRL
+JA3YRL
+JA4YRL
+JA5YRL
+JA6YRL
+JA7YRL
+JA8YRL
+JA9YRL
+
+=== filled.adi
+ADIF Export merged by polo-merge-adif.py v{VERSION}
+<PROGRAMID:10>merge_adif
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<CALL:6>JA1QRA <QSO_DATE:8>20260801 <TIME_ON:6>010000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <STATION_CALLSIGN:8>JS1QSL/1 <COMMENTS:41>TNX QSO es POTA JP-1181 ACT ! || CU AGN !
+ <my_state:2>10  <my_cnty:6>100199  <jccjcgaja:9>JCC100199 <eor>
+
+<CALL:10>HL1/JK1QRC <QSO_DATE:8>20260801 <TIME_ON:6>010100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <COMMENTS:9>有難う <QSLMSG:18>旧メッセージ
+ <my_state:2>10  <my_cnty:6>100199  <jccjcgaja:9>JCC100199 <eor>
+
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM)
+ <my_state:2>16  <my_cnty:5>16099  <jccjcgaja:8>JCG16099 <eor>
+
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209
+ <my_state:2>15  <my_cnty:4>1599  <jccjcgaja:7>JCC1599 <eor>
+
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999
+<eor>
+
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59
+<eor>
+
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>99 <my_cnty:4>9999  <JCCJCGAJA:7>JCC9999
+<eor>
+
+
+=== labels/JA1QRA.2.csv
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+JA1QRA,2026/08/01,01:00,20m,SSB,59,59,JS1QSL/1,TNX QSO es POTA JP-1181 ACT!,JCC100199,JA1QRA/1,2026/08/02,02:00,20m,SSB,59,59,JS1QSL/1,POTA JP-0209 (JP-GM),JCG16099\r
+
+=== labels/JE2QRB.2.csv
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+JE2QRB,2026/08/02,02:01,20m,SSB,59,59,JS1QSL/1,,JCC1599,,,,,,,,,,\r
+
+=== labels/JF3QRD.2.csv
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+JF3QRD,2026/08/02,02:02,20m,SSB,59,59,,,,JF3QRD,2026/08/02,02:03,20m,SSB,59,59,,,\r
+
+=== labels/JK1QRC.2.csv
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+HL1/JK1QRC,2026/08/01,01:01,20m,SSB,59,59,JS1QSL/1,有難う,JCC100199,,,,,,,,,,\r
+
+=== labels/W1QRE.2.csv
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+W1QRE,2026/08/02,02:04,20m,SSB,59,59,JS1QSL/1,,JCC9999,,,,,,,,,,\r
+
+=== labels.csv
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+JE2QRB,2026/08/02,02:01,20m,SSB,59,59,JS1QSL/1,,JCC1599,,,,,,,,,,\r
+HL1/JK1QRC,2026/08/01,01:01,20m,SSB,59,59,JS1QSL/1,有難う,JCC100199,,,,,,,,,,\r
+W1QRE,2026/08/02,02:04,20m,SSB,59,59,JS1QSL/1,,JCC9999,,,,,,,,,,\r
+
+=== list.txt
+バージョン: {VERSION}
+入力ファイル数: 5
+局数: 5
+出力ラベル数(合計): 5  (1ラベルあたり最大2QSO)
+出力先ディレクトリ: labels
+作成したファイル (5件):
+  JA1QRA.2.csv	(1ラベル)(2QSO)
+  JE2QRB.2.csv	(1ラベル)(1QSO)
+  JF3QRD.2.csv	(1ラベル)(2QSO)
+  JK1QRC.2.csv	(1ラベル)(1QSO)
+  W1QRE.2.csv	(1ラベル)(1QSO)
+
+=== merged.adi
+ADIF Export merged by polo-merge-adif.py v{VERSION}
+<PROGRAMID:10>merge_adif
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<CALL:6>JA1QRA <QSO_DATE:8>20260801 <TIME_ON:6>010000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <STATION_CALLSIGN:8>JS1QSL/1 <COMMENTS:41>TNX QSO es POTA JP-1181 ACT ! || CU AGN !
+<EOR>
+
+<CALL:10>HL1/JK1QRC <QSO_DATE:8>20260801 <TIME_ON:6>010100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <COMMENTS:9>有難う <QSLMSG:18>旧メッセージ
+<EOR>
+
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM)
+<EOR>
+
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209
+<EOR>
+
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999
+<EOR>
+
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59
+<EOR>
+
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>99 <MY_CNTY:7>99,9999 <JCCJCGAJA:7>JCC9999
+<EOR>
+
+
+=== output/ADIF-Summary-{NOW}.txt
+バージョン: {VERSION}
+総QSO数: 7
+局数(uniq): 5
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          2件 -> JA1QRA.adif
+JE2QRB          1件 -> JE2QRB.adif
+JF3QRD          2件 -> JF3QRD.adif
+JK1QRC          1件 -> JK1QRC.adif
+W1QRE           1件 -> W1QRE.adif
+
+=== output/CSV-Summary-{NOW}.txt
+バージョン: {VERSION}
+総QSO数: 7
+局数(uniq): 5
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          2件
+JE2QRB          1件  #POTA番号なし：20260802
+JF3QRD          2件  #POTA番号なし：20260802
+JK1QRC          1件  #POTA番号なし：20260801
+W1QRE           1件  #POTA番号なし：20260802
+------------------------------------------------------------
+[warn] JA1QRA QSO2(20260802 020000): 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用します
+[warn] JE2QRB QSO1(20260802 020100): 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用します
+[warn] JF3QRD QSO1(20260802 020200): 公園REF JP-9999 がpota.app APIに見つからないためSTATION_CALLSIGNを補完できません
+[warn] JF3QRD QSO2(20260802 020300): station_callsignタグもmy_pota_refタグも無いため補完できません
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (5ファイル)
+
+=== output/JA1QRA.adif
+ADIF Export merged by polo-merge-adif.py v{VERSION}\r
+<PROGRAMID:10>merge_adif\r
+<PROGRAMVERSION:5>{VERSION}\r
+<ADIF_VER:5>3.1.4\r
+<EOH>\r
+\r
+<CALL:6>JA1QRA <QSO_DATE:8>20260801 <TIME_ON:6>010000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <STATION_CALLSIGN:8>JS1QSL/1 <COMMENTS:41>TNX QSO es POTA JP-1181 ACT ! || CU AGN !
+ <my_state:2>10  <my_cnty:6>100199  <jccjcgaja:9>JCC100199 <eor>\r
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM)
+ <my_state:2>16  <my_cnty:5>16099  <jccjcgaja:8>JCG16099 <eor>\r
+
+=== output/JE2QRB.adif
+ADIF Export merged by polo-merge-adif.py v{VERSION}\r
+<PROGRAMID:10>merge_adif\r
+<PROGRAMVERSION:5>{VERSION}\r
+<ADIF_VER:5>3.1.4\r
+<EOH>\r
+\r
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209
+ <my_state:2>15  <my_cnty:4>1599  <jccjcgaja:7>JCC1599 <eor>\r
+
+=== output/JF3QRD.adif
+ADIF Export merged by polo-merge-adif.py v{VERSION}\r
+<PROGRAMID:10>merge_adif\r
+<PROGRAMVERSION:5>{VERSION}\r
+<ADIF_VER:5>3.1.4\r
+<EOH>\r
+\r
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999 <eor>\r
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <eor>\r
+
+=== output/JK1QRC.adif
+ADIF Export merged by polo-merge-adif.py v{VERSION}\r
+<PROGRAMID:10>merge_adif\r
+<PROGRAMVERSION:5>{VERSION}\r
+<ADIF_VER:5>3.1.4\r
+<EOH>\r
+\r
+<CALL:10>HL1/JK1QRC <QSO_DATE:8>20260801 <TIME_ON:6>010100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <COMMENTS:9>有難う <QSLMSG:18>旧メッセージ
+ <my_state:2>10  <my_cnty:6>100199  <jccjcgaja:9>JCC100199 <eor>\r
+
+=== output/W1QRE.adif
+ADIF Export merged by polo-merge-adif.py v{VERSION}\r
+<PROGRAMID:10>merge_adif\r
+<PROGRAMVERSION:5>{VERSION}\r
+<ADIF_VER:5>3.1.4\r
+<EOH>\r
+\r
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>99 <my_cnty:4>9999  <JCCJCGAJA:7>JCC9999 <eor>\r
+
+=== output/detail/JA1QRA.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,STATION_CALLSIGN,QSO_COMMENT,JCCJCGAJA\r
+JA1QRA,20260801,010000,20m,SSB,59,59,JS1QSL/1,TNX QSO es POTA JP-1181 ACT!,JCC100199\r
+JA1QRA/1,20260802,020000,20m,SSB,59,59,JS1QSL/1,POTA JP-0209 (JP-GM),JCG16099\r
+
+=== output/detail/JE2QRB.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,STATION_CALLSIGN,QSO_COMMENT,JCCJCGAJA\r
+JE2QRB,20260802,020100,20m,SSB,59,59,JS1QSL/1,,JCC1599\r
+
+=== output/detail/JF3QRD.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,STATION_CALLSIGN,QSO_COMMENT,JCCJCGAJA\r
+JF3QRD,20260802,020200,20m,SSB,59,59,,,\r
+JF3QRD,20260802,020300,20m,SSB,59,59,,,\r
+
+=== output/detail/JK1QRC.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,STATION_CALLSIGN,QSO_COMMENT,JCCJCGAJA\r
+HL1/JK1QRC,20260801,010100,20m,SSB,59,59,JS1QSL/1,有難う,JCC100199\r
+
+=== output/detail/W1QRE.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,STATION_CALLSIGN,QSO_COMMENT,JCCJCGAJA\r
+W1QRE,20260802,020400,20m,SSB,59,59,JS1QSL/1,,JCC9999\r
+
+=== output/qsl_cards.csv
+CALL,QSO_COUNT,FIRST_DATE,LAST_DATE,BANDS,MODES,RST,NAME,QTH,GRIDSQUARE,QSO_DETAIL,QSO_COMMENT\r
+JA1QRA,2,20260801,20260802,20m,SSB,59,,,,"2026-08-01 01:00 20m SSB 59/59
+2026-08-02 02:00 20m SSB 59/59","TNX QSO es POTA JP-1181 ACT!
+POTA JP-0209 (JP-GM)"\r
+JE2QRB,1,20260802,20260802,20m,SSB,59,,,,2026-08-02 02:01 20m SSB 59/59,\r
+JF3QRD,2,20260802,20260802,20m,SSB,59,,,,"2026-08-02 02:02 20m SSB 59/59
+2026-08-02 02:03 20m SSB 59/59","
+"\r
+JK1QRC,1,20260801,20260801,20m,SSB,59,,,,2026-08-01 01:01 20m SSB 59/59,有難う\r
+W1QRE,1,20260802,20260802,20m,SSB,59,,,,2026-08-02 02:04 20m SSB 59/59,\r
+

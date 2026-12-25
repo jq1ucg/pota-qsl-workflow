@@ -1,0 +1,40 @@
+$ build_qsl_cards.py polo1.adi --csv -o cards
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+総QSO数: 2
+局数(uniq): 2
+出力先: {DIR}/cards
+------------------------------------------------------------
+JA1QRA          1件
+JK1QRC          1件  #POTA番号なし：20260801
+------------------------------------------------------------
+サマリCSV作成: cards/qsl_cards.csv
+明細CSV作成: cards/detail/ (2ファイル)
+サマリ出力: cards/CSV-Summary-{NOW}.txt
+
+=== cards/CSV-Summary-{NOW}.txt
+バージョン: {VERSION}
+総QSO数: 2
+局数(uniq): 2
+出力先: {DIR}/cards
+------------------------------------------------------------
+JA1QRA          1件
+JK1QRC          1件  #POTA番号なし：20260801
+------------------------------------------------------------
+サマリCSV作成: cards/qsl_cards.csv
+明細CSV作成: cards/detail/ (2ファイル)
+
+=== cards/detail/JA1QRA.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JA1QRA,20260801,010000,20m,SSB,59,59,JS1QSL/1 MY POTA ACT REF# JP-1181\r
+
+=== cards/detail/JK1QRC.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+HL1/JK1QRC,20260801,010100,20m,SSB,59,59,MY POTA ACT REF# JP-1181\r
+
+=== cards/qsl_cards.csv
+CALL,QSO_COUNT,FIRST_DATE,LAST_DATE,BANDS,MODES,RST,NAME,QTH,GRIDSQUARE,QSO_DETAIL,QSO_COMMENT\r
+JA1QRA,1,20260801,20260801,20m,SSB,59,,,,2026-08-01 01:00 20m SSB 59/59,JS1QSL/1 MY POTA ACT REF# JP-1181\r
+JK1QRC,1,20260801,20260801,20m,SSB,59,,,,2026-08-01 01:01 20m SSB 59/59,MY POTA ACT REF# JP-1181\r
+

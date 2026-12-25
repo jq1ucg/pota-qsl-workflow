@@ -1,7 +1,7 @@
 # smarthamlog_lotw_upload.py 利用ガイド
 
 Smart HAMLOG が出力した ADIF を LoTW 用に整形し、TQSL の CLI で署名・アップロードする
-スクリプトです(v1.9.0 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
+スクリプトです(v1.10.0 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
 LoTW へ送る用途を想定しています。
 
 ## 1. 必要なもの
@@ -163,7 +163,7 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 
 - LoTW 上で D-STAR がどのモード区分(PHONE/DATA)に分類されるかは未確認です。
 - 動作確認は TQSL 2.8.6(Linux)で行いました。他のバージョンでは `-f` や `-a` の挙動が違う可能性があります。
-- `smarthamlog_lotw_upload.py` 1.9.0 には `polo-lotw-fill.py` 1.5.0 以降が必要です。2つを一緒に差し替えてください。
+- `smarthamlog_lotw_upload.py` 1.10.0 には `polo-lotw-fill.py` 1.6.0 以降が必要です。2つを一緒に差し替えてください。
 - `polo-lotw-fill.py` は 1.3.0 から `MY_CNTY` を `0908` の形式で出力します。1.2.0 以前の出力(`09,0908`)は TQSL 2.8.6 で
-  エラーになるため、`--overwrite` を付けて再処理してください。
+  拒否されますが、このスクリプトか現在の `polo-lotw-fill.py` に通すと直ります。
 - 署名とアップロードの結果はTQSL側のログが正です。エラー時は `*.tqsl.log` を確認してください。

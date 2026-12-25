@@ -1,0 +1,73 @@
+$ fetch_jarl_noqsl.py --url file://{DIR}/noqsl.html
+[exit 0]
+--- stdout
+# JARL「QSLカード受け取りを希望しない局リスト」(2026年8月1日現在)
+# 取得元: file://{DIR}/noqsl.html
+# fetch_jarl_noqsl.py version {VERSION}
+# pivot_qso_for_glabels.py --exclude-file で読み込む除外リスト
+#
+# --- 個別コールサイン (2件) ---
+JA1QRA
+JF3QRD
+#
+# --- JARL開設局 (20件) ---
+# 中央局(JA1RL)・地方局(JA*RL)・補助局(JA*YRL)
+JA0RL
+JA1RL
+JA2RL
+JA3RL
+JA4RL
+JA5RL
+JA6RL
+JA7RL
+JA8RL
+JA9RL
+JA0YRL
+JA1YRL
+JA2YRL
+JA3YRL
+JA4YRL
+JA5YRL
+JA6YRL
+JA7YRL
+JA8YRL
+JA9YRL
+
+--- stderr
+fetch_jarl_noqsl.py version {VERSION}
+取得日時表記: 2026年8月1日現在
+個別コールサイン: 2件
+JARL開設局: 20件
+出力先: 標準出力
+
+$ check_jarl_membership.py -f --url file://{DIR}/noqsl.html -o a.txt --merge-into b.txt
+[exit 0]
+--- stderr
+check_jarl_membership.py v{VERSION} (--fetch モード)
+取得日時表記: 2026年8月1日現在
+個別コールサイン: 2件
+パターン: 2件 (JARL開設局)
+出力先: a.txt
+マージ先 b.txt に 4件追加(重複除く)
+
+=== a.txt
+# JARL「QSLカード受け取りを希望しない局リスト」(2026年8月1日現在)
+# 取得元: file://{DIR}/noqsl.html
+# pivot_qso_for_glabels.py --exclude-file で読み込む除外リスト
+#
+# --- 個別コールサイン (2件) ---
+JA1QRA
+JF3QRD
+#
+# --- パターン(正規表現) ---
+# JARLが開設している中央局(JA1RL)・地方局(JA*RL)・補助局(JA*YRLほか)
+REGEX:^JA[0-9]RL$
+REGEX:^JA[0-9]YRL
+
+=== b.txt
+# --- check_jarl_membership.py によるマージ追加分 (4件) ---
+JA1QRA
+JF3QRD
+REGEX:^JA[0-9]RL$
+REGEX:^JA[0-9]YRL
+

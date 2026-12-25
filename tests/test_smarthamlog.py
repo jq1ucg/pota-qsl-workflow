@@ -164,11 +164,11 @@ class Tqsl(Base):
         for n in ("smarthamlog_lotw_upload.py", "polo-lotw-fill.py"):
             s = (ROOT / n).read_text(encoding="utf-8")
             if n.startswith("polo"):
-                s = s.replace('VERSION = "1.5.0"', 'VERSION = "1.3.0"')
+                s = s.replace('VERSION = "1.6.0"', 'VERSION = "1.3.0"')
             self.write(n, s)
         r = subprocess.run([sys.executable, str(self.tmp / "smarthamlog_lotw_upload.py"),
                             self.write("a.adi", adif(shl())), "-p", FIXTURES / "pota-ref.csv"], capture_output=True, text=True)
-        self.assertIn("1.5.0 以降が必要", r.stderr)
+        self.assertIn("1.6.0 以降が必要", r.stderr)
 
     def test_password_not_shown(self):
         for opts in (["--password-env", "PW"], ["--tqsl-extra=-p s3cret"]):

@@ -17,8 +17,8 @@ They are updated by hand, so check the version printed in a pasted log first.
   `config.xml` (`/usr/local/share/TrustedQSL/`), `JA_PREFECTURE` is 2 digits
   (JCC numbering: 09 Nagano, 10 Tokyo, 16 Gunma) and `JA_CITY_GUN_KU` lists codes
   per prefecture (`0908`, `09015`, `100120`). The script pre-checks against it.
-- `polo-lotw-fill.py` before 1.3.0 wrote `09,0908`: re-run with `--overwrite`.
-- `rumlogng-merge-adif.py -sc` before 1.6.0 wrote `10,100108`: re-run with `-f`.
+- `polo-lotw-fill.py` (from 1.3.0) and `rumlogng-merge-adif.py -sc` (from 1.5.1)
+  write the plain code too; older output is repaired by re-running `polo-lotw-fill.py`.
 - Parks differ in JCC but share one Station Location, so TQSL needs `-f update`
   (script default) to let ADIF values win.
 
@@ -47,4 +47,6 @@ times are UTC; records are not sorted.
   JP-0012: area 0 = JP-NN JCC0908, area 1 = JP-GM JCC1611.
 - Geocoded JCC comes from the park's center point and can be wrong for the actual
   site (it was for JP-0012, 0123, 1341): confirm with the user.
+- JP-0209 has one row each for Aichi, Gifu and Mie, all in area 2, so `/2` cannot
+  pick one: use the COMMENT marker or `-c JP-0209:n`.
 - Drop trailing letters of JCG codes (`09015C` → `JCG09015`), per the user.

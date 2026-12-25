@@ -33,10 +33,12 @@ glabelsの差し込み印刷(Merge)で1ラベルに複数QSOを印刷するた�
 1つにまとめられる。
 
 CHANGELOG:
-    1.24 (2026-12-25) --per-label に0以下を指定した場合、分かりやすいエラーで終了する。
-    1.23 (2026-12-25) HL1/7K4XYZ のように、数字で始まるJAコールサイン(7J〜7N,
-         8J〜8N)が後ろに付く場合、HL1 を局名と誤判定する不具合を修正。
-         コールサインの大文字小文字の違いも同一局として扱う。
+    1.25 (2026-12-25) 別々に作られた2つの1.24を統合(両方の修正を含む)。
+    1.24 (2026-12-25) --per-label に0以下を指定した時、異常終了したり、何も出力せず正常終了
+         したりする不具合を修正。-c の出力先に、今回の入力に無い局のファイルが残って
+         いれば警告する(前回の局まで印刷されるため)。
+    1.23 (2026-12-24) KH0/7K1AAAやVK9X/JA1AAAの局の判定と、小文字のコールサインが別の局に
+         なる不具合を修正。BOM付きの除外リストで先頭の局が除外されない不具合を修正。
     1.22 (2026-08-17) -cn/--column-names オプションを追加。出力(横持ち)のカラム名・
          順序をカンマ区切り文字列で指定できるようにした(番号はプログラム側で自動付与)。
          指定時、入力CSVの必須列チェックも-cnで指定した列名に従う(未指定時は従来通り
@@ -66,7 +68,7 @@ CHANGELOG:
          - -o/--output にディレクトリを指定した場合のエラーチェック
 """
 
-__version__ = "1.24"
+__version__ = "1.25"
 
 import argparse
 import csv
@@ -96,11 +98,10 @@ def parse_column_names(spec: str) -> list[str]:
         sys.exit(f"エラー: -cn/--column-namesに重複した列名があります: {dupes}")
     return names
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・8Jのような数字+英字) + 数字1桁 + 英字1〜4文字
-# (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
-#  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
-#  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z])[0-9][A-Z]{1,4}$")
+# 「本来のコールサインらしい形式」判定用: プレフィックス + 数字1桁 + サフィックス(末尾は英字)。
+# 7K1AAA・8J1TEST・3D2AB・E51ABのように数字を含むプレフィックスや、8N100Aのように数字を
+# 含むサフィックスにも対応する。"HL1"のような国別プレフィックスだけの符号とは一致しない。
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z0-9]{0,6}[A-Z]$")
 
 
 def format_date(value: str) -> str:
@@ -140,7 +141,7 @@ def collect_csv_paths(inputs: list[Path], recursive: bool) -> list[Path]:
 def load_rows(input_path: Path, required_fields: list[str]) -> list[dict]:
     with input_path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        missing = [c for c in required_fields if c not in reader.fieldnames]
+        missing = [c for c in required_fields if c not in (reader.fieldnames or [])]
         if missing:
             sys.exit(f"エラー: 入力CSVに必要な列がありません({input_path}): {missing}\n"
                       f"検出された列: {reader.fieldnames}")
@@ -164,7 +165,7 @@ def normalize_call(call: str) -> str:
       2. 海外プレフィックス付き型: HL1/JK1MGC, VK9/JA1ABC など
          → '/'の後ろ(本来のコールサイン)を採用
 
-    判定は「本来のコールサインらしい形式(プレフィックス+数字+英字2〜4文字)」に
+    判定は「本来のコールサインらしい形式(プレフィックス+数字+サフィックス)」に
     どちらが一致するかで行う。'/'を含まない場合はそのまま返す。
     表示用の元の値(row中のCALL列そのもの)は変更しない。
     """
@@ -177,8 +178,8 @@ def normalize_call(call: str) -> str:
     p0_is_call = bool(GENERIC_CALL_RE.match(p0))
     p1_is_call = bool(GENERIC_CALL_RE.match(p1))
 
-    if p1_is_call and not p0_is_call:
-        # 例: HL1/JK1MGC → JK1MGC (プレフィックス側は本来のコールサイン形式でない)
+    if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
+        # 例: HL1/JK1MGC、VK9X/JK1MGC → JK1MGC (両方が形式に合う場合は長い方)
         return p1
     # 例: JG2HPG/2, JG2HPG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
     return p0
@@ -210,7 +211,7 @@ def load_exclude_file(path: Path) -> tuple[set, list]:
 
     exact_calls = set()
     patterns = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -336,7 +337,7 @@ def main():
                          help="QSO_DATE,TIME_ON順にソートする(デフォルト有効)")
     args = parser.parse_args()
     if args.per_label < 1:
-        parser.error("--per-label は1以上を指定してください")
+        parser.error("--per-label には1以上を指定してください")
 
     if args.column_names is not None:
         fields = parse_column_names(args.column_names)
@@ -378,6 +379,13 @@ def main():
         print(f"作成したファイル ({len(results)}件):", file=sys.stdout)
         for call, path, n_labels, n_qsos in results:
             print(f"  {path.name}\t({n_labels}ラベル)({n_qsos}QSO)", file=sys.stdout)
+        current = {path.name for _, path, _, _ in results}
+        leftovers = sorted(p.name for p in args.per_call.glob(f"*.{args.per_label}.csv")
+                           if p.name not in current)
+        if leftovers:
+            print(f"[warn] {args.per_call} に今回の入力に無い局のファイルが{len(leftovers)}件残っています"
+                  f"(不要なら削除してください): {', '.join(leftovers[:10])}"
+                  f"{' ...' if len(leftovers) > 10 else ''}", file=sys.stderr)
         return
 
     header = build_wide_header(args.per_label, fields)

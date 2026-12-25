@@ -48,7 +48,7 @@ class LotwFill(ScriptCase):
         self.assertNotIn("先頭候補", err)
 
     def test_ambiguous_marker_uses_choice_or_warns(self):
-        ref = HEAD + ("2,JP-0209,JP-GF(岐阜県),愛知県一宮市,JCC2004\n"
+        ref = HEAD + ("2,JP-0209,JP-GF(岐阜県),岐阜県羽島市,JCC1909\n"
                       "2,JP-0209,JP-GF(岐阜県),岐阜県海津市,JCC1921\n")
         q = qso(MY_POTA_REF="JP-0209", COMMENT="x (JP-GF)")
         _, err = self.fill(q, ref=ref)
@@ -147,15 +147,24 @@ class PotaRef(ScriptCase):
         self.assertEqual(cache["JP-1"]["jarl"], "JCC0908")
 
     def test_update_keeps_original_bytes(self):
-        raw = (b"h <EOH>\r\n<CALL:6>JA1AAA <MY_POTA_REF:7>JP-1338 <COMMENT:4>"
-               + "公園".encode("cp932") + b" <EOR>\r\n")
+        raw = (b"h <EOH>\r\n<CALL:6>JA1AAA <MY_POTA_REF:7>JP-1338 <COMMENT:6>"
+               + "公園".encode("utf-8") + b" <EOR>\r\n")
         a = self.tmp / "a.adi"
         a.write_bytes(raw)
         parks = self.write("p.json", json.dumps({"JP-1338": {"locdesc": "JP-NN"}}))
         self.run_script(self.S, "-i", a, "-s", "JQ1UCG", "-u", "--parks-json", parks,
                         "--no-muni", "-o", "r.csv")
         self.assertEqual((self.tmp / "a.adi.bak").read_bytes(), raw)
-        self.assertEqual(a.read_bytes().replace(b"<station_callsign:8>JQ1UCG/0 ", b""), raw)
+        self.assertEqual(a.read_bytes().replace(b" <station_callsign:8>JQ1UCG/0 ", b""), raw)
+
+    def test_update_never_damages_non_utf8_file(self):
+        raw = b"<CALL:6>JA1AAA <MY_POTA_REF:7>JP-1338 <COMMENT:4>" + "公園".encode("cp932") + b" <EOR>\r\n"
+        a = self.tmp / "a.adi"
+        a.write_bytes(raw)
+        parks = self.write("p.json", json.dumps({"JP-1338": {"locdesc": "JP-NN"}}))
+        self.run_script(self.S, "-i", a, "-s", "JQ1UCG", "-u", "--parks-json", parks,
+                        "--no-muni", "-o", "r.csv")
+        self.assertEqual(a.read_bytes(), raw)
 
 
 class MergeLeftovers(ScriptCase):
