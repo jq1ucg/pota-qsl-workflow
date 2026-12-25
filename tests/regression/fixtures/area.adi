@@ -1,0 +1,9 @@
+ADIF for JL1ICY: area
+<ADIF_VER:5>3.1.4
+<PROGRAMID:4>Polo
+<EOH>
+<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>010203 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:7>JP-0012 <EOR>
+<call:6>JA1BBB <qso_date:8>20260704 <time_on:6>010300 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/0 <my_pota_ref:7>JP-0012 <EOR>
+<call:6>JA1CCC <qso_date:8>20260704 <time_on:6>010400 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:7>JP-0012 <comment:17>(JP-NN) 長野側 <EOR>
+<call:6>JA1DDD <qso_date:8>20260704 <time_on:6>010500 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/2 <my_pota_ref:7>JP-0209 <comment:7>(JP-GF) <EOR>
+<call:6>JA1EEE <qso_date:8>20260704 <time_on:6>010600 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:15>JP-0700,JP-0012 <EOR>

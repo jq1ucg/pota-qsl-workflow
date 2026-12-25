@@ -1,0 +1,7 @@
+$ extract_fd_6dn.py fd_upper.adif
+[extract_fd_6dn.py] exit=0
+--- stderr
+--- stdout
+✓ filterd-FD.adif: 1 QSO (10/100123,JCC100123)
+✓ filterd-6DN.adif: 0 QSO (12/1224,JCC1224)
+

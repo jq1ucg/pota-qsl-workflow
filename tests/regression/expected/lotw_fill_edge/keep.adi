@@ -2,7 +2,7 @@ ADIF for JL1ICY: edge
 <ADIF_VER:5>3.1.4
 <PROGRAMID:4>Polo
 <EOH>
-<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>010203 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:7>jp-1181 <my_state:2>99 <my_cnty:7>99,9999 <jccjcgaja:7>JCC9999 <eor>
+<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>010203 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:7>jp-1181 <my_state:2>99 <my_cnty:4>9999 <jccjcgaja:7>JCC9999 <eor>
 <call:6>JA1BBB <qso_date:8>20260704 <time_on:6>010300 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <eor>
 <call:6>JA1CCC <qso_date:8>20260704 <time_on:6>010400 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-9999 <eor>
-<call:6>JA1DDD <qso_date:8>20260704 <time_on:6>010500 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-0300 <station_callsign:8>JL1ICY/8 <my_state:2>01 <my_cnty:8>01,01025 <jccjcgaja:8>JCG01025 <eor>
+<call:6>JA1DDD <qso_date:8>20260704 <time_on:6>010500 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-0300 <station_callsign:8>JL1ICY/8 <my_state:2>01 <my_cnty:5>01025 <jccjcgaja:8>JCG01025 <eor>

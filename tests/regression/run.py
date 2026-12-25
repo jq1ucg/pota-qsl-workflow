@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 QSLスクリプトの回帰試験。標準ライブラリだけで動き、外部サイトへは接続しない。
+`python3 -m unittest discover tests` からも tests/test_golden.py 経由で実行される。
 
 使い方:
   python3 tests/regression/run.py               全ケースを実行し、期待値(expected/)と比べる
@@ -91,7 +92,7 @@ def adif_problems(files):
             value = body[m.end():end].decode("utf-8", errors="replace")
             if body[end:end + 1] not in (b"", b" ", b"\r", b"\n", b"<"):
                 yield f"{name}: <{tag}> の長さと値が合わない: {value!r}"
-            if tag == "my_cnty" and not re.fullmatch(r"\d\d,\d{4,6}", value):
+            if tag == "my_cnty" and not re.fullmatch(r"\d{4,6}", value):
                 yield f"{name}: MY_CNTY が不正: {value!r}"
 
 

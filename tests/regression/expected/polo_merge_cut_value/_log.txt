@@ -1,0 +1,9 @@
+$ polo-merge-adif.py cut.adi -c x -o out.adi
+[polo-merge-adif.py] exit=0
+--- stderr
+警告: COMMENTS の長さ指定(4)が値より短いため、値が途中で切れます: 'あ'
+  読込: cut.adi (1件) [COMMENTS: x]
+
+完了: out.adi に 1件を出力しました
+--- stdout
+

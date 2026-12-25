@@ -18,48 +18,39 @@ SIX_END = "202607050600"    # 2026/07/05 06:00
 def extract_datetime(line):
     """QSOレコードから日時を抽出"""
     # 日付抽出
-    date_match = re.search(r'<qso_date:\d+>(\d{8})', line)
+    date_match = re.search(r'<qso_date:\d+(?::\w+)?>(\d{8})', line, re.I)
     date = date_match.group(1) if date_match else ""
     
     # 時刻抽出
-    time_match = re.search(r'<time_on:\d+>(\d{4})', line)
+    time_match = re.search(r'<time_on:\d+(?::\w+)?>(\d{4})', line, re.I)
     time = time_match.group(1)[:4] if time_match else "0000"
     
     return date + time
 
+def add_tags(line, tags):
+    """タグを付与する。同じタグが既にあれば、二重にならないよう取り除いてから付ける"""
+    line = line.rstrip()
+    if not line.lower().endswith('<eor>'):
+        return line + '\n'
+
+    data = line[:-5].encode('utf-8')  # <eor> を削除
+    for name in tags:
+        # ADIFの長さはバイト数なので、バイト列で切り出す
+        pattern = re.compile(rf'<{name}:(\d+)(?::[^>]*)?>'.encode(), re.I)
+        while m := pattern.search(data):
+            data = data[:m.start()] + data[m.end() + int(m.group(1)):]
+    fields = [f'<{name}:{len(value)}>{value}' for name, value in tags.items()]
+    return data.decode('utf-8') + ' ' + ' '.join(fields) + ' <eor>\n'
+
 def add_fd_tags(line):
     """FD側タグを付与"""
-    line = line.rstrip('\r\n')
-    if not line.endswith('<eor>'):
-        return line + '\n'
-    
-    line = line[:-5]  # <eor> を削除
-    
-    tags = [
-        '<station_callsign:8>JL1ICY/1',
-        '<my_state:2>10',
-        '<my_cnty:8>10,100123',
-        '<jccjcgaja:9>JCC100123'
-    ]
-    
-    return line + ' ' + ' '.join(tags) + ' <eor>\n'
+    return add_tags(line, {'station_callsign': 'JL1ICY/1', 'my_state': '10',
+                           'my_cnty': '100123', 'jccjcgaja': 'JCC100123'})
 
 def add_six_tags(line):
     """6DN側タグを付与"""
-    line = line.rstrip('\r\n')
-    if not line.endswith('<eor>'):
-        return line + '\n'
-    
-    line = line[:-5]  # <eor> を削除
-    
-    tags = [
-        '<station_callsign:8>JL1ICY/1',
-        '<my_state:2>12',
-        '<my_cnty:7>12,1224',
-        '<jccjcgaja:7>JCC1224'
-    ]
-    
-    return line + ' ' + ' '.join(tags) + ' <eor>\n'
+    return add_tags(line, {'station_callsign': 'JL1ICY/1', 'my_state': '12',
+                           'my_cnty': '1224', 'jccjcgaja': 'JCC1224'})
 
 def main():
     if len(sys.argv) < 2:
@@ -96,20 +87,20 @@ def main():
     # FD側ファイル出力
     fd_out = "filterd-FD.adif"
     with open(fd_out, "w", encoding="utf-8") as f:
-        f.write("Generated ADIF File\n<eor>\n")
+        f.write("Generated ADIF File\n<EOH>\n")
         for line in fd_lines:
             f.write(add_fd_tags(line))
     
     # 6DN側ファイル出力
     six_out = "filterd-6DN.adif"
     with open(six_out, "w", encoding="utf-8") as f:
-        f.write("Generated ADIF File\n<eor>\n")
+        f.write("Generated ADIF File\n<EOH>\n")
         for line in six_lines:
             f.write(add_six_tags(line))
     
     # 結果表示
-    print(f"✓ {fd_out}: {len(fd_lines)} QSO (10,100123,JCC100123)")
-    print(f"✓ {six_out}: {len(six_lines)} QSO (12,1224,JCC1224)")
+    print(f"✓ {fd_out}: {len(fd_lines)} QSO (10/100123,JCC100123)")
+    print(f"✓ {six_out}: {len(six_lines)} QSO (12/1224,JCC1224)")
 
 if __name__ == "__main__":
     main()

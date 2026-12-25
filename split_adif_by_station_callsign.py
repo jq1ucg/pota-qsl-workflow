@@ -26,6 +26,9 @@ STATION_CALLSIGNタグが無い(または空の)レコードは警告を表示�
     --version             バージョン番号を表示して終了
 
 変更履歴:
+    1.0.1  STATION_CALLSIGNの大文字・小文字の違いで別ファイルに分かれる不具合を
+           修正(macOS等では片方が上書きされ、QSOが失われる)。改行(CRLF)を含む値の
+           長さが狂う不具合を修正。
     1.0.0  初版。STATION_CALLSIGNタグの値ごとにADIFを分割し、
            YYYYMMDD-STATION_CALLSIGN_lotw.adif として出力。
 """
@@ -36,11 +39,17 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
+
+
+def read_text(path) -> str:
+    """ADIFを読む。改行を変換すると値の長さが狂うため、CRLFもそのまま残す"""
+    with open(path, encoding='utf-8', errors='replace', newline='') as f:
+        return f.read()
 
 
 def strip_header(text: str) -> str:
@@ -119,7 +128,7 @@ def main():
         if not path.exists():
             print(f"[error] ファイルが見つかりません: {fname}", file=sys.stderr)
             sys.exit(1)
-        sources.append((fname, path.read_text(encoding='utf-8', errors='replace')))
+        sources.append((fname, read_text(path)))
 
     by_station = {}
     total_records = 0
@@ -134,7 +143,7 @@ def main():
 
         for rec in records:
             fields = record_fields(rec)
-            station = fields.get("STATION_CALLSIGN", "").strip()
+            station = fields.get("STATION_CALLSIGN", "").strip().upper()
             if not station:
                 skipped_no_station += 1
                 print(f"[warn] STATION_CALLSIGNタグが無いレコードをスキップします "

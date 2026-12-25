@@ -1,0 +1,10 @@
+ADIF Export converted by create-input-build_qsl_cards.py v<VER>
+<PROGRAMID:28>create-input-build_qsl_cards
+<PROGRAMVERSION>
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<qso_date:8>20260704 <time_on:6>010203 <call:6>JA1AAA <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_sig:4>POTA <my_sig_info:7>JP-1181 <sig_info:7>JP-0209 <my_pota_ref:7>JP-1181 <eor>
+
+<qso_date:8>20260704 <time_on:6>010300 <call:6>JA1BBB <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <eor>
+

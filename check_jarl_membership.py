@@ -56,6 +56,14 @@ REGEX:パターン行)で出力するため、そのままマージできる。
     python3 check_jarl_membership.py calls.txt -o result.csv --merge-into merged.txt
 
 CHANGELOG:
+    1.2.2 (2026-12-24)
+        - 再試行で検索に成功した局のSTATUSがERRORのまま残り、転送不可局が除外リスト
+          (--exclude-output / --merge-into)から漏れる不具合を修正。
+        - HL1/JK1MGC を HL1 として検索する不具合を修正(JK1MGC を検索する)。
+        - 検索前に前回の結果要素を画面から取り除くようにした。前の局の結果を
+          今の局の結果として読む可能性があったため。【実サイトでは未確認】
+        - ワーカーが想定外の例外で終わると、担当分の局が結果CSVから消える不具合を
+          修正(ERRORとして残す)。
     1.0.0 (2026-08-11)
         - 初版。会員検索モード(Selenium並列実行)。
         - 実サイト確認により RESULT_ELEMENT_ID を ListView1→ListView2 に修正。
@@ -97,7 +105,7 @@ CHANGELOG:
           修正後は20件全て成功(0件失敗)を確認済み。
 """
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 
 import argparse
 import csv
@@ -226,6 +234,42 @@ def run_fetch_noqsl(args) -> None:
 # --- fetch_jarl_noqsl.py 由来ここまで ---
 
 
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・A6等の数字入り2文字) + 数字1桁 + 英字1〜4文字
+# (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
+#  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
+#  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
+
+
+def base_call(call):
+    """局グルーピング用のプライマリーコールサインを返す。
+
+    '/' を含む場合、以下の2パターンを区別する:
+      1. ポータブル運用サフィックス型: JQ1UCG/1, JQ1UCG/2, JQ1UCG/QRP など
+         → '/'の前(本来のコールサイン)を採用
+      2. 海外プレフィックス付き型: HL1/JK1MGC, HL3/AK1A など
+         → '/'の後ろ(本来のコールサイン)を採用
+
+    判定は「本来のコールサインらしい形式(プレフィックス+数字+英字1〜4文字)」に
+    どちらが一致するかで行う。'/'を含まない場合はそのまま返す。
+    """
+    call = call.strip().upper()
+    parts = call.split("/")
+    if len(parts) == 1:
+        return parts[0]
+
+    p0, p1 = parts[0], parts[1]
+    p0_is_call = bool(GENERIC_CALL_RE.match(p0))
+    p1_is_call = bool(GENERIC_CALL_RE.match(p1))
+
+    # 両方とも一致する場合(例: VP2M/JA1ABC)は、長い方を本来のコールサインとみなす
+    if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
+        # 例: HL1/JK1MGC → JK1MGC (プレフィックス側は本来のコールサイン形式でない)
+        return p1
+    # 例: JQ1UCG/1, JQ1UCG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
+    return p0
+
+
 def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     text = path.read_text(encoding="utf-8-sig")
 
@@ -238,13 +282,13 @@ def load_callsigns(path: Path, csv_column: str | None) -> list[str]:
     else:
         calls = [line.strip() for line in text.splitlines()]
 
-    # 空行除去、ポータブルサフィックス除去(先頭の本来コールサイン部分のみ使用)、重複除去(順序維持)
+    # 空行除去、ポータブル表記の除去(本来のコールサインのみ使用)、重複除去(順序維持)
     seen = set()
     result = []
     for c in calls:
         if not c:
             continue
-        base = c.split("/")[0].strip().upper()
+        base = base_call(c)
         if base and base not in seen:
             seen.add(base)
             result.append(base)
@@ -297,6 +341,10 @@ def search_one(driver: "webdriver.Chrome", call: str) -> str:
     input_el.clear()
     input_el.send_keys(call)
 
+    # 前の局の結果が残っていると、更新前の結果を読んでしまうため取り除く
+    for old in driver.find_elements(By.ID, RESULT_ELEMENT_ID):
+        driver.execute_script("arguments[0].remove()", old)
+
     search_btn = driver.find_element(By.ID, SEARCH_BUTTON_ID)
     search_btn.click()
 
@@ -339,6 +387,7 @@ def worker(worker_id: int, calls: list[str], headless: bool, chromedriver_path: 
             for attempt in range(1, retries + 2):
                 try:
                     text = search_one(driver, call)
+                    status = "OK"
                     break
                 except (TimeoutException, WebDriverException) as e:
                     status = f"ERROR({e.__class__.__name__})"
@@ -360,9 +409,16 @@ def worker(worker_id: int, calls: list[str], headless: bool, chromedriver_path: 
 
             if delay > 0:
                 time.sleep(delay)
+    except Exception as e:
+        # 途中までの結果を捨てず、残りの局をERRORとして返す
+        print(f"  [worker{worker_id}] 異常終了: {e.__class__.__name__}: {e}", file=sys.stderr)
+        results.extend((call, "", f"ERROR({e.__class__.__name__})") for call in calls[len(results):])
     finally:
         if driver is not None:
-            driver.quit()
+            try:
+                driver.quit()
+            except Exception as e:
+                print(f"  [worker{worker_id}] ブラウザ終了失敗: {e.__class__.__name__}", file=sys.stderr)
         print(f"  [worker{worker_id}] 終了(ブラウザ解放済み)", file=sys.stderr)
 
     return results

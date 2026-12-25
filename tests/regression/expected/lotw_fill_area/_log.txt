@@ -1,0 +1,35 @@
+$ polo-lotw-fill.py -p POTA-REF-area.csv area.adi -o out.adi
+[polo-lotw-fill.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF-area.csv (3件)
+[warn] レコード5: 公園REFが複数あるため先頭で突合します(JP-0700,JP-0012)
+完了(v<VER>): 総レコード数 5 件 / MY_STATE付与 5 件 / MY_CNTY付与 5 件 / jccjcgaja付与 5 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 警告 1 件
+[info] 出力ファイルに書き込み完了: out.adi
+--- stdout
+
+$ polo-lotw-fill.py -p POTA-REF-area.csv -c JP-0012:1,JP-0209:1 area.adi -o choice.adi
+[polo-lotw-fill.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF-area.csv (3件)
+[info] -c/--choice指定: {'JP-0012': 1} は、0,JP-0012,JP-NN(長野県),長野県小諸市,JCC0908 を使用
+[info] -c/--choice指定: {'JP-0209': 1} は、2,JP-0209,JP-AI(愛知県),愛知県一宮市,JCC2004 を使用
+[warn] レコード5: 公園REFが複数あるため先頭で突合します(JP-0700,JP-0012)
+完了(v<VER>): 総レコード数 5 件 / MY_STATE付与 5 件 / MY_CNTY付与 5 件 / jccjcgaja付与 5 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 警告 1 件
+[info] 出力ファイルに書き込み完了: choice.adi
+--- stdout
+
+$ smarthamlog_lotw_upload.py -p POTA-REF-area.csv area.adi -o ham --tqsl-config none
+[smarthamlog_lotw_upload.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み: POTA-REF-area.csv (3件)
+整形完了(v<VER>): 入力 5 件 / 出力 5 件 / スキップ 0 件 / 期間外 0 件 / 重複除去 0 件
+  FREQ修正 0 / FREQ削除 0 / my_pota_ref補完 0 / MY_STATE付与 5 / MY_CNTY付与 5 / DSTAR変換 0 / 公園REF未突合 0 / 警告 0
+  JL1ICY/0: 1 件 -> ham/<TODAY>-JL1ICY-0_lotw.adif  (Station Location: POTA-0AREA)
+  JL1ICY/1: 3 件 -> ham/<TODAY>-JL1ICY-1_lotw.adif  (Station Location: POTA-1AREA)
+  JL1ICY/2: 1 件 -> ham/<TODAY>-JL1ICY-2_lotw.adif  (Station Location: POTA-2AREA)
+[dry-run] tqsl -d -x -q -a compliant -l POTA-0AREA -f update -u ham/<TODAY>-JL1ICY-0_lotw.adif
+[dry-run] tqsl -d -x -q -a compliant -l POTA-1AREA -f update -u ham/<TODAY>-JL1ICY-1_lotw.adif
+[dry-run] tqsl -d -x -q -a compliant -l POTA-2AREA -f update -u ham/<TODAY>-JL1ICY-2_lotw.adif
+[info] 実際に送るには --upload を付けて再実行してください
+--- stdout
+

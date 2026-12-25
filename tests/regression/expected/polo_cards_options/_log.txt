@@ -2,7 +2,7 @@ $ polo_build_qsl_cards.py nostation.adi --csv -s JL1ICY -a -o ns
 [polo_build_qsl_cards.py] exit=0
 --- stderr
 [info] pota.app APIから日本全公園情報を取得中: https://api.pota.app/program/parks/JP
-[info] 公園情報 6件を取得
+[info] 公園情報 9件を取得
 --- stdout
 バージョン: <VER>
 総QSO数: 5

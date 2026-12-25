@@ -98,6 +98,10 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
+  1.7.1  STATION_CALLSIGNの大文字・小文字の違いで別ファイルに分かれる不具合を修正。
+         POTA-REF.csvで、都道府県と市区/郡が食い違う行(例: 岐阜県の行に愛知県
+         一宮市)は、食い違いの無い行があれば使わないようにした。既存のMY_CNTYが
+         "09,0908" 形式なら "0908" に直す(--cnty-format plain時)。
   1.7.0  --cnty-formatの既定を plain に変更(MY_STATE=09, MY_CNTY=0908)。
          TQSL 2.8.6 の config.xml で JA_PREFECTURE は2桁の県番号、
          JA_CITY_GUN_KU は県番号ごと(dependency)の接頭辞なしコードと確認したため。
@@ -143,7 +147,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.7.0"
+VERSION = "1.7.1"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -327,6 +331,8 @@ def normalize_record(fields, args, ctx, label):
         else:
             mod = ctx["fill"]
             # 同一公園が複数行ある場合、/n サフィックスとJARLエリア番号で絞り込む
+            if park not in ctx["choices"]:
+                cands = mod.drop_mismatched_rows(cands)
             m_area = re.search(r"/(\d)$", get(fields, "STATION_CALLSIGN").strip())
             if len(cands) > 1 and m_area and park not in ctx["choices"]:
                 narrowed = [c for c in cands if c["area"] == m_area.group(1)]
@@ -349,6 +355,11 @@ def normalize_record(fields, args, ctx, label):
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
     elif ctx["ref_table"] is not None:
         st["no_pota_ref"] += 1
+
+    # --- 既存のMY_CNTYが旧形式("09,0908")なら接頭辞を外す(TQSLが拒否するため)
+    old = re.fullmatch(r"\d\d,(\d{4,6})", get(fields, "MY_CNTY").strip())
+    if old and args.cnty_format == "plain":
+        set_field(fields, "MY_CNTY", old.group(1))
 
     return None
 
@@ -558,7 +569,7 @@ def main():
                (args.end_date and qd > args.end_date):
                 out_of_range += 1
                 continue
-            station = get(fields, "STATION_CALLSIGN").strip()
+            station = get(fields, "STATION_CALLSIGN").strip().upper()
             if args.dedupe:
                 key = (station.upper(), get(fields, "CALL").upper(), qd,
                        get(fields, "TIME_ON")[:4], get(fields, "BAND").upper(),

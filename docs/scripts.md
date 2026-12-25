@@ -9,12 +9,17 @@
   `STATION_CALLSIGN` (JARL area) and `MY_POTA_REF` (`JP-1181`) pairs and
   updates `POTA-REF.csv` incrementally. New parks come from
   `api.pota.app/program/parks/JP`; municipality and JCC/JCG/AJA from GSI
-  reverse geocoding + Geolonia addresses + the JARL list. Reads only
+  reverse geocoding + Geolonia addresses + the JARL list. Cross-border parks:
+  only the prefecture of the park's center point gets a code; fill the rest by
+  hand (a warning lists them). Reads only
   `MY_POTA_REF`: feed it Smart HAMLOG logs after a dry run of
   `smarthamlog_lotw_upload.py`, not the raw export.
 - **`polo-lotw-fill.py`** — looks up `MY_POTA_REF` in `POTA-REF.csv`, fills
-  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL. Open issue: its
-  `MY_CNTY` format is rejected by TQSL 2.8.6, see `lotw-tqsl.md`.
+  `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL.
+  Several rows for one park: `(JP-XX)` in `COMMENT` wins, then `-c`, then the
+  row whose area equals `/n` of `STATION_CALLSIGN`; rows whose prefecture and
+  municipality disagree are used only if no other exists. A blank award code
+  adds nothing and warns.
 - **`split_adif_by_station_callsign.py`** — splits that output per
   `STATION_CALLSIGN` (`JL1ICY/1`, `JL1ICY/2`) into
   `YYYYMMDD-STATION_CALLSIGN_lotw.adif` (run date, `/` → `-`).
@@ -36,6 +41,8 @@
   `polo-lotw-fill.py` output. `build_qsl_cards.py` sets `QSO_COMMENT` to
   `JQ1UCG/1 MY POTA ACT REF# JP-1306`; `#POTA番号なし` in its log only means
   the source `COMMENT` has no `JP-`, not that the park ref is missing.
+  Stations left in `detail/` or a `-c` folder by an earlier run are kept and
+  only warned about: delete them, or old QSOs get printed.
 - **`check_jarl_membership.py`** — finds non-members on the JARL search site
   (Selenium, parallel headless Chrome); `-f` also does the next script's job.
 - **`fetch_jarl_noqsl.py`** — JARL's "no QSL wanted" list, formatted for

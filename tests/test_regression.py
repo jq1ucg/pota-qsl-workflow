@@ -129,6 +129,7 @@ class TestMerge(Case):
         self.assertEqual(out[0]["QTH"], "長野県")
         self.assertEqual(out[0]["STATION_CALLSIGN"], "JA1ZZZ/1", "-f無しでは既存値を残す")
         self.assertEqual((out[0]["MY_STATE"], out[0]["JCCJCGAJA"]), ("10", "AJA100108"))
+        self.assertEqual(out[0]["MY_CNTY"], "100108")
 
     def test_polo(self):
         head = "JA1ZZZ: POTA at JP-9001 架空公園 on 2026-01-01\n<EOH>\n"
@@ -158,9 +159,8 @@ class TestLotw(Case):
         for r in out:
             self.assertEqual((r["MY_STATE"], r["JCCJCGAJA"]), ("11", "JCC1101"))
 
-    @unittest.expectedFailure
-    def test_known_issue_fill_cnty_format(self):
-        # 既知の問題: "11,1101" を出力するが TQSL 2.8.6 は受け付けない (docs/lotw-tqsl.md)
+    def test_fill_cnty_format(self):
+        # "11,1101" は TQSL 2.8.6 が受け付けない (docs/lotw-tqsl.md)
         self.assertEqual(self.fill()[0]["MY_CNTY"], "1101")
 
     def test_split(self):
@@ -300,9 +300,7 @@ class TestJarl(Case):
         self.assertTrue(text.startswith("# 既存\nJA1AAA\n"))
         self.assertEqual((text.count("JA1AAA"), text.count("JA1BBB")), (1, 1))
 
-    @unittest.expectedFailure
-    def test_known_issue_dx_prefix(self):
-        # 既知の問題: HL1/JA1AAA を "HL1" として検索する。qsl_cards.csv のCALL列なら影響なし
+    def test_dx_prefix(self):
         calls = self.write("calls.txt", "HL1/JA1AAA\n")
         self.assertEqual(load("check_jarl_membership.py").load_callsigns(calls, None), ["JA1AAA"])
 

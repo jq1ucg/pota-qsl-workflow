@@ -1,0 +1,72 @@
+$ rumlogng-merge-adif.py crlf.adi -o 1.adi
+[rumlogng-merge-adif.py] exit=0
+--- stderr
+  読込: crlf.adi (2件 / 採用2件)
+完了(v<VER>): 総レコード数 2 件 / 出力 2 件 / my_pota_refあり 2 件 / my_pota_refなし 0 件
+[info] 出力ファイルに書き込み完了: 1.adi
+--- stdout
+
+$ polo-merge-adif.py crlf.adi -o 2.adi
+[polo-merge-adif.py] exit=0
+--- stderr
+  読込: crlf.adi (2件)
+
+完了: 2.adi に 2件を出力しました
+--- stdout
+
+$ create-input-build_qsl_cards.py crlf.adi -o 3.adi
+[create-input-build_qsl_cards.py] exit=0
+--- stderr
+  読込: crlf.adi (2件 / 採用2件)
+完了(v<VER>): 総レコード数 2 件 / 出力 2 件
+  my_pota_ref: 追加 0 件 / 上書き 0 件 / 既存のためスキップ 2 件 / my_sig=POTAでないため付与せず 0 件
+[info] 出力ファイルに書き込み完了: 3.adi
+--- stdout
+
+$ polo-lotw-fill.py -p POTA-REF.csv crlf.adi -o 4.adi
+[polo-lotw-fill.py] exit=0
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (3件)
+完了(v<VER>): 総レコード数 2 件 / MY_STATE付与 2 件 / MY_CNTY付与 2 件 / jccjcgaja付与 2 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 警告 0 件
+[info] 出力ファイルに書き込み完了: 4.adi
+--- stdout
+
+$ split_adif_by_station_callsign.py crlf.adi -o 5
+[split_adif_by_station_callsign.py] exit=0
+--- stderr
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (crlf.adi, CALL=JA1BBB, QSO_DATE=20260704 TIME_ON=010300)
+完了(v<VER>): 総レコード数 2 件 / 出力 1 件 / STATION_CALLSIGNなし(スキップ) 1 件
+  JL1ICY/1: 1 件 -> 5/<TODAY>-JL1ICY-1_lotw.adif
+--- stdout
+
+$ build_qsl_cards.py crlf.adi --adif -o 6
+[build_qsl_cards.py] exit=0
+--- stderr
+--- stdout
+バージョン: <VER>
+総QSO数: 2
+局数(uniq): 2
+出力先: <TMP>/6
+------------------------------------------------------------
+JA1AAA          1件 -> JA1AAA.adif
+JA1BBB          1件 -> JA1BBB.adif
+サマリ出力: 6/ADIF-Summary-<NOW>.txt
+
+$ polo_build_qsl_cards.py crlf.adi --adif -o 7
+[polo_build_qsl_cards.py] exit=0
+--- stderr
+--- stdout
+バージョン: <VER>
+総QSO数: 2
+局数(uniq): 2
+出力先: <TMP>/7
+------------------------------------------------------------
+JA1AAA          1件 -> JA1AAA.adif
+JA1BBB          1件 -> JA1BBB.adif
+サマリ出力: 7/ADIF-Summary-<NOW>.txt
+
+$ build_pota_ref_csv.py -i crlf.adi -s JL1ICY -u -q -o 8.csv
+[build_pota_ref_csv.py] exit=0
+--- stderr
+--- stdout
+

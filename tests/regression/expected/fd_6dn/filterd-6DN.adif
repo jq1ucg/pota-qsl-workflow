@@ -1,4 +1,4 @@
 Generated ADIF File
-<eor>
-<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>000000 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>12 <my_cnty:7>12,1224 <jccjcgaja:7>JCC1224 <eor>
-<call:6>JA1AAA <qso_date:8>20260705 <time_on:6>060000 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>12 <my_cnty:7>12,1224 <jccjcgaja:7>JCC1224 <eor>
+<EOH>
+<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>000000 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>12 <my_cnty:4>1224 <jccjcgaja:7>JCC1224 <eor>
+<call:6>JA1AAA <qso_date:8>20260705 <time_on:6>060000 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>12 <my_cnty:4>1224 <jccjcgaja:7>JCC1224 <eor>

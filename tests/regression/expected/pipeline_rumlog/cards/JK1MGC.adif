@@ -4,4 +4,4 @@ ADIF Export converted by rumlogng-merge-adif.py v<VER>
 <ADIF_VER:5>3.1.4
 <EOH>
 
-<call:10>HL1/JK1MGC <qso_date:8>20260705 <time_on:4>0300 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-0209 <comment:14>(JP-SZ) 県境 <station_callsign:8>JL1ICY/1 <my_state:2>18 <my_cnty:9>18,180207 <jccjcgaja:9>AJA180207 <eor>
+<call:10>HL1/JK1MGC <qso_date:8>20260705 <time_on:4>0300 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <my_pota_ref:7>JP-0209 <comment:14>(JP-SZ) 県境 <station_callsign:8>JL1ICY/1 <my_state:2>18 <my_cnty:6>180207 <jccjcgaja:9>AJA180207 <eor>

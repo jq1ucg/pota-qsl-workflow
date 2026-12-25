@@ -10,8 +10,8 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
 
   MY_STATE   : POTA-REF.csvの該当行「JCC/JCG/AJA」列の数字部分の先頭2桁
                例: JCC2103 -> "21"
-  MY_CNTY    : "<MY_STATE>,<JCC/JCG/AJAの数字部分全体>"
-               例: JCC2105 -> "21,2105"
+  MY_CNTY    : JCC/JCG/AJAの数字部分全体(県番号の前置きは付けない)
+               例: JCC2105 -> "2105"
   jccjcgaja  : POTA-REF.csvの該当行「JCC/JCG/AJA」列の値をそのまま付与
                例: JCC2105 -> "JCC2105"
                (該当行にJCC/JCG/AJA情報が無い(空欄)場合は付与しない)
@@ -24,7 +24,8 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
 候補選択は add_station_jcc.py と同じ方式:
   1) COMMENTタグ中の "(JP-XX)"/"（JP-XX）" 表記の県マーカーで一致する行
   2) -c/--choice で指定された行番号(公園REFがCSV内で何番目に出現するか、1始まり)
-  3) どちらも無ければ先頭候補行を使用し、警告を出す
+  3) STATION_CALLSIGNの "/n" とJARLエリア番号が同じ行
+  4) それでも1行に決まらなければ先頭候補行を使用し、警告を出す
 
 使い方:
   python3 polo-lotw-fill.py -p POTA-REF.csv input.adi > output.adi
@@ -46,6 +47,16 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.4.0  複数行ある公園REFで、STATION_CALLSIGNの "/n" と同じJARLエリア番号の行を
+         優先するようにした(smarthamlog_lotw_upload.pyと同じ考え方)。都道府県と
+         市区/郡が食い違う行は、食い違いの無い行があれば使わない。JCC/JCG/AJAが
+         空欄の公園で、空のMY_STATEと "," だけのMY_CNTYを書く不具合を修正(付与せず
+         警告する)。旧形式のMY_CNTYが残る場合も警告する。MY_POTA_REFに公園が複数ある時は先頭の公園で突合する。
+         QSOが0件のADIFに余分な<eor>を書く不具合と、改行(CRLF)を含む値の長さが
+         狂う不具合を修正。
+  1.3.0  MY_CNTYを "21,2105" 形式から "2105" 形式に変更。旧形式はTQSL 2.8.6が
+         「'US County State' の値が正しくありません」として拒否するため。
+         旧版で処理済みのADIFは --overwrite を付けて再処理すると直る。
   1.2.0  --jarl-field(default: jccjcgaja)タグが無い場合に、POTA-REF.csvの
          JCC/JCG/AJA列の値をそのまま付与する処理を追加。--overwrite指定時は
          既存タグも上書き対象に含める。該当行にJCC/JCG/AJA情報が無い場合は
@@ -62,7 +73,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.2.0"
+VERSION = "1.4.0"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -70,6 +81,8 @@ COMMENT_RE = re.compile(r"<comment(?:s)?:(\d+)(?::[A-Za-z]+)?>", re.IGNORECASE)
 MY_STATE_TAG_RE = re.compile(r"<my_state:\d+(?::[A-Za-z]+)?>", re.IGNORECASE)
 MY_CNTY_TAG_RE = re.compile(r"<my_cnty:\d+(?::[A-Za-z]+)?>", re.IGNORECASE)
 PREF_MARKER_RE = re.compile(r"[\(（]([A-Za-z]{2}-[A-Za-z]{2})[\)）]")
+STATION_RE = re.compile(r"<station_callsign:\d+(?::[A-Za-z]+)?>([^\s<]+)", re.IGNORECASE)
+OLD_CNTY_RE = re.compile(r"<my_cnty:\d+(?::[A-Za-z]+)?>\d\d,", re.IGNORECASE)
 CODE_RE = re.compile(r'^[A-Za-z]+(\d+)$')
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
 
@@ -143,6 +156,33 @@ def describe_choices(choices, ref_table):
         csv_line = format_ref_entry_csv_line(park, candidates[idx - 1])
         lines.append(f"[info] -c/--choice指定: {{'{park}': {idx}}} は、{csv_line} を使用")
     return lines
+
+
+def drop_mismatched_rows(candidates):
+    """都道府県と市区/郡の県が食い違う行を除く(全行が食い違う場合はそのまま返す)。
+    代表地点から機械的に作った県境の公園の行には、隣県の市区/郡とJCCが入ることがある。"""
+    def matches(entry):
+        m = re.match(r"JP-(\w\w)\((.+)\)$", entry["pref_col"])
+        if not m:
+            return True
+        pref = "東京都" if m.group(1).upper() == "OG" else m.group(2)  # OG=小笠原
+        return entry["muni_col"].startswith(pref)
+
+    return [c for c in candidates if matches(c)] or candidates
+
+
+def narrow_candidates(park, candidates, comment, station, choices):
+    """使える行に絞り込む。COMMENTの県マーカーに合う行があればその行を優先し、次に-c指定、
+    どちらも無ければSTATION_CALLSIGNの "/n" と同じJARLエリア番号の行に絞る。"""
+    usable = drop_mismatched_rows(candidates)
+    m = PREF_MARKER_RE.search(comment)
+    if m and any(c["pref_col"].upper().startswith(m.group(1).upper()) for c in usable):
+        return usable
+    if park in choices:
+        return candidates  # -cの行番号はCSVの並び順のため、絞り込まない
+    candidates = usable
+    area = re.search(r"/(\d)(?:/|$)", station)
+    return [c for c in candidates if area and c["area"] == area.group(1)] or candidates
 
 
 def select_ref_entry(park, candidates, comment, choices, qso_label, warnings):
@@ -246,9 +286,10 @@ def main():
             print(line, file=sys.stderr)
 
     if args.input:
-        with open(args.input, encoding='utf-8', errors='replace') as f:
+        with open(args.input, encoding='utf-8', errors='replace', newline='') as f:
             adif_text = f.read()
     else:
+        sys.stdin.reconfigure(newline='')
         adif_text = sys.stdin.read()
 
     header, body = split_header_and_body(adif_text)
@@ -286,6 +327,9 @@ def main():
         byte_len = int(m.group(1))
         start = m.end()
         park = record[start:].encode("utf-8")[:byte_len].decode("utf-8", errors="replace").strip().upper()
+        if "," in park:
+            warnings.append(f"[warn] レコード{idx}: 公園REFが複数あるため先頭で突合します({park})")
+            park = park.split(",")[0].strip()
 
         candidates = ref_table.get(park)
         if not candidates:
@@ -295,11 +339,21 @@ def main():
             continue
 
         qso_label = f"レコード{idx}(POTA {park})"
+        station_m = STATION_RE.search(record)
+        candidates = narrow_candidates(park, candidates, comment,
+                                       station_m.group(1) if station_m else "", choices)
         entry = select_ref_entry(park, candidates, comment, choices, qso_label, warnings)
 
         digits = digits_only(entry["jarl"])
+        if not digits:
+            stats["jarl_missing"] += 1
+            warnings.append(
+                f"[warn] {qso_label}: POTA-REF.csvにJCC/JCG/AJA情報が無いため"
+                f"my_state/my_cnty/{args.jarl_field}タグを付与できません")
+            out_records.append(record)
+            continue
         my_state = digits[:2]
-        my_cnty = f"{my_state},{digits}"
+        my_cnty = digits
 
         new_record = record
         has_state = bool(MY_STATE_TAG_RE.search(record))
@@ -312,18 +366,15 @@ def main():
             stats["state_added"] += 1
 
         if has_cnty and not args.overwrite:
-            pass
+            if OLD_CNTY_RE.search(record):
+                warnings.append(f"[warn] {qso_label}: 既存のMY_CNTYがTQSLに拒否される旧形式"
+                                f"(例: 10,1008)です。--overwrite で直せます")
         else:
             new_record = replace_or_append_field(new_record, "my_cnty", my_cnty, MY_CNTY_TAG_RE)
             stats["cnty_added"] += 1
 
         has_jarl = bool(jarl_tag_re.search(new_record))
-        if not entry["jarl"]:
-            stats["jarl_missing"] += 1
-            warnings.append(
-                f"[warn] {qso_label}: POTA-REF.csvにJCC/JCG/AJA情報が無いため"
-                f"{args.jarl_field}タグを付与できません")
-        elif has_jarl and not args.overwrite:
+        if has_jarl and not args.overwrite:
             pass
         else:
             new_record = replace_or_append_field(new_record, args.jarl_field, entry["jarl"], jarl_tag_re)
@@ -331,7 +382,7 @@ def main():
 
         out_records.append(new_record)
 
-    body_out = "<eor>".join(out_records) + "<eor>" + footer
+    body_out = "<eor>".join(out_records + [footer])
     result = header + body_out
 
     for w in warnings:

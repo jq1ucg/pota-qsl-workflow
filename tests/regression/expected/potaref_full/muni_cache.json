@@ -7,13 +7,17 @@
     "jarl": "JCG01025",
     "muni": "北海道上川郡"
   },
-  "JP-0400": {
-    "jarl": null,
-    "muni": null
+  "JP-0600": {
+    "jarl": "JCC0703",
+    "muni": "福島県郡山市"
   },
-  "JP-0500": {
-    "jarl": null,
-    "muni": null
+  "JP-0601": {
+    "jarl": "JCG01026",
+    "muni": "北海道上川郡"
+  },
+  "JP-0602": {
+    "jarl": "JCC1922",
+    "muni": "岐阜県郡上市"
   },
   "JP-0777": {
     "jarl": "AJA110109",

@@ -2,8 +2,6 @@
 """
 polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFにマージする
 
-Version: 1.0.0
-
 使い方:
     python3 polo-merge-adif.py file1.adi file2.adi ... -o merged.adi
     python3 polo-merge-adif.py *.adi -o merged.adi --dedupe
@@ -21,6 +19,13 @@ Version: 1.0.0
     -qma           -a/-cの内容をCOMMENTSではなくQSLMSGタグに連結して記入する
     -qmr           -a/-cの内容をCOMMENTSではなくQSLMSGタグに書き換えて記入する(既存値を置換)
     --version      バージョン番号を表示して終了
+
+変更履歴:
+    1.2.0  "*.adi -o merged.adi" を繰り返すと、前回の出力も読み込んでQSOが
+           倍増する不具合を修正(本スクリプトの前回出力は読み飛ばす)。
+           読めるファイルが1つも無い時は、空の出力を作らずエラーで終了する。
+           値の長さが文字の途中を指すレコードで停止する不具合と、改行(CRLF)を
+           含む値の長さが狂う不具合を修正。
 """
 
 import argparse
@@ -28,12 +33,18 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
 POTA_HEADER_RE = re.compile(r"POTA at (.+?) on \d{4}-\d{2}-\d{2}")
+
+
+def read_text(path) -> str:
+    """ADIFを読む。改行を変換すると値の長さが狂うため、CRLFもそのまま残す"""
+    with open(path, encoding='utf-8', errors='replace', newline='') as f:
+        return f.read()
 
 
 def extract_pota_info(text: str):
@@ -79,11 +90,16 @@ def add_field(record: str, tag_name: str, text: str, replace: bool = False) -> s
         byte_length = int(m.group(1))
         start = m.end()
         # ADIFの長さはバイト数なので、バイト単位で値を切り出す
-        old_value = record[start:].encode("utf-8")[:byte_length].decode("utf-8")
+        old_value = record[start:].encode("utf-8")[:byte_length].decode("utf-8", errors="ignore")
         end = start + len(old_value)
         new_value = text if replace else f"{old_value} {text}"
         new_tag = f"<{tag_name}:{len(new_value.encode('utf-8'))}>{new_value}"
-        return record[:m.start()] + new_tag + record[end:]
+        rest = record[end:]
+        if rest and not rest[0].isspace() and rest[0] != "<":
+            print(f"警告: {tag_name} の長さ指定({byte_length})が値より短いため、値が途中で切れます: "
+                  f"{old_value!r}", file=sys.stderr)
+            rest = " " + rest
+        return record[:m.start()] + new_tag + rest
     else:
         sep = "" if record.endswith(" ") else " "
         return record + f"{sep}<{tag_name}:{len(text.encode('utf-8'))}>{text} "
@@ -126,13 +142,19 @@ def main():
     seen = set()
     total_before = 0
     skipped_files = []
+    files_read = 0
 
     for fname in args.files:
         path = Path(fname)
         if not path.exists():
             skipped_files.append(fname)
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = read_text(path)
+        if (len(args.files) > 1 and path.resolve() == Path(args.output).resolve()
+                and text.startswith("ADIF Export merged by polo-merge-adif.py")):
+            print(f"警告: {fname} は前回の出力ファイルのため読み飛ばします", file=sys.stderr)
+            continue
+        files_read += 1
 
         comment_parts = []
         if args.a:
@@ -161,6 +183,8 @@ def main():
 
     if skipped_files:
         print(f"警告: 見つからないファイルをスキップしました: {skipped_files}", file=sys.stderr)
+    if not files_read:
+        sys.exit("エラー: 読み込めるADIFファイルがありません")
 
     header = (
         f"ADIF Export merged by polo-merge-adif.py v{VERSION}\n"

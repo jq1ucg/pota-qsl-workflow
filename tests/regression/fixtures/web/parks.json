@@ -42,6 +42,27 @@
   "locationDesc": "JP-KN"
  },
  {
+  "reference": "JP-0600",
+  "name": "x",
+  "latitude": 37.4,
+  "longitude": 140.3,
+  "locationDesc": "JP-FS"
+ },
+ {
+  "reference": "JP-0601",
+  "name": "x",
+  "latitude": 43.0,
+  "longitude": 142.9,
+  "locationDesc": "JP-HK"
+ },
+ {
+  "reference": "JP-0602",
+  "name": "x",
+  "latitude": 35.7,
+  "longitude": 136.9,
+  "locationDesc": "JP-GF,JP-TY"
+ },
+ {
   "name": "no ref"
  }
 ]

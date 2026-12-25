@@ -30,6 +30,10 @@ QSLカード印刷用スクリプト
   python3 build_qsl_cards.py 入力.adif --csv       # CSV(サマリ+明細)のみ作成
 
 CHANGELOG:
+    1.03 (2026-12-24) HL1/7K4XYZ のように数字で始まるコールサインや VP2M/JA1ABC を、
+         プレフィックス側(HL1, VP2M)の局として扱う不具合を修正。前回の実行で
+         残った対象外の局の明細CSVを警告する(ディレクトリ指定で次工程に渡すと古い
+         QSOまで印刷されるため)。改行(CRLF)を含む値の長さが狂う不具合を修正。
     1.02 (2026-09-11) pota_comment()がQSO_COMMENTにstation_callsign
          (自局コールサイン、例: JQ1UCG/1)も含めるよう改修。従来は
          my_pota_refのPOTA公園情報のみだったが、印刷したQSLカードから
@@ -46,7 +50,7 @@ CHANGELOG:
          (pivot_qso_for_glabels.py の normalize_call() と同じロジック)。
 """
 
-__version__ = "1.02"
+__version__ = "1.03"
 
 import argparse
 import csv
@@ -54,6 +58,7 @@ import os
 import re
 from collections import defaultdict
 from datetime import datetime
+from pathlib import Path
 
 TAG_RE_BYTES = re.compile(rb"<(\w+):(\d+)(?::[^>]*)?>")
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -85,7 +90,8 @@ def pota_ref_without_comment_mark(fields):
 
 
 def load_records(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
+    # 改行を変換すると値の長さが狂うため、CRLFもそのまま読む
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
         data = f.read()
 
     m = EOH_RE.search(data)
@@ -118,11 +124,11 @@ def parse_fields(record):
     return fields
 
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2) + 数字1桁 + 英字1〜4文字
+# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・A6等の数字入り2文字) + 数字1桁 + 英字1〜4文字
 # (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
 #  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
 #  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^[A-Z]{1,2}[0-9][A-Z]{1,4}$")
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
 
 
 def base_call(call):
@@ -146,11 +152,22 @@ def base_call(call):
     p0_is_call = bool(GENERIC_CALL_RE.match(p0))
     p1_is_call = bool(GENERIC_CALL_RE.match(p1))
 
-    if p1_is_call and not p0_is_call:
+    # 両方とも一致する場合(例: VP2M/JA1ABC)は、長い方を本来のコールサインとみなす
+    if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
         # 例: HL1/JK1MGC → JK1MGC (プレフィックス側は本来のコールサイン形式でない)
         return p1
     # 例: JQ1UCG/1, JQ1UCG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
     return p0
+
+
+def warn_leftovers(folder, pattern, expected):
+    """前回の実行で作られ、今回は対象外の局のファイルが残っていれば知らせる文を返す(削除はしない)。
+    そのままディレクトリ指定で次の工程に渡すと、古いQSOまで印刷されるため。"""
+    old = sorted(p.name for p in Path(folder).glob(pattern) if p.name not in expected)
+    if not old:
+        return ""
+    return (f"[warn] {folder} に今回の対象外のファイルが{len(old)}件残っています。不要なら削除してください: "
+            + ", ".join(old[:10]) + (" ..." if len(old) > 10 else ""))
 
 
 def sort_qso_key(entry):
@@ -210,10 +227,11 @@ def main():
 
         if do_adif:
             outpath = os.path.join(args.outdir, f"{call}.adif")
-            with open(outpath, "w", encoding="utf-8", newline="\r\n") as f:
-                f.write(header + "\n\n")
+            with open(outpath, "w", encoding="utf-8", newline="") as f:
+                # 行末はCRLF。レコード内の改行は値の長さに含まれるため変えない
+                f.write("\r\n".join(header.splitlines()) + "\r\n\r\n")
                 for e in entries:
-                    f.write(e["raw"] + " <eor>\n")
+                    f.write(e["raw"] + " <eor>\r\n")
             log_adif(f"{call:12s} {len(entries):4d}件 -> {call}.adif")
 
         if do_csv:
@@ -302,6 +320,9 @@ def main():
         log_csv("-" * 60)
         log_csv(f"サマリCSV作成: {csv_path}")
         log_csv(f"明細CSV作成: {detail_dir}/ ({len(groups)}ファイル)")
+        leftovers = warn_leftovers(detail_dir, "*.csv", {f"{c}.csv" for c in groups})
+        if leftovers:
+            log_csv(leftovers)
 
     timestamp = datetime.now().strftime("%Y%m%d-%H%M")
     if do_adif:

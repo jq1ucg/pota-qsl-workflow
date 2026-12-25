@@ -2,8 +2,8 @@ $ polo-lotw-fill.py -p POTA-REF-blank.csv lotw_blank_award.adi -o out.adi
 [polo-lotw-fill.py] exit=0
 --- stderr
 [info] POTA-REF.csv読み込み中: POTA-REF-blank.csv (1件)
-[warn] レコード1(POTA JP-0777): POTA-REF.csvにJCC/JCG/AJA情報が無いためjccjcgajaタグを付与できません
-完了(v<VER>): 総レコード数 1 件 / MY_STATE付与 1 件 / MY_CNTY付与 1 件 / jccjcgaja付与 0 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 1 件 / 既存のため未上書き 0 件 / 警告 1 件
+[warn] レコード1(POTA JP-0777): POTA-REF.csvにJCC/JCG/AJA情報が無いためmy_state/my_cnty/jccjcgajaタグを付与できません
+完了(v<VER>): 総レコード数 1 件 / MY_STATE付与 0 件 / MY_CNTY付与 0 件 / jccjcgaja付与 0 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 1 件 / 既存のため未上書き 0 件 / 警告 1 件
 [info] 出力ファイルに書き込み完了: out.adi
 --- stdout
 

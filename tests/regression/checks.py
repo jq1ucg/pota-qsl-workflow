@@ -26,8 +26,7 @@ def run(root):
         p.write_text("JA1AAA\nja1aaa/1\n\nJA2BBB\n", encoding="utf-8")
         yield "一覧の重複除去", m.load_callsigns(p, None), ["JA1AAA", "JA2BBB"], None
         p.write_text("HL1/JK1MGC\n", encoding="utf-8")
-        yield ("海外プレフィックス付きの局", m.load_callsigns(p, None), ["JK1MGC"],
-               "HL1/JK1MGC を HL1 として検索する(他のスクリプトは JK1MGC とみなす)")
+        yield ("海外プレフィックス付きの局", m.load_callsigns(p, None), ["JK1MGC"], None)
 
     # ブラウザの代役: JA1AAA は1回失敗して再試行で成功、JA2BBB は常に失敗
     class Fail(Exception):
@@ -51,5 +50,37 @@ def run(root):
     m.time.sleep = lambda s: None
     got = m.worker(1, ["JA1AAA", "JA2BBB"], True, None, 0, 1, False, 1, 2, threading.Lock(), {"done": 0})
     yield "検索が続けて失敗した局", got[1], ("JA2BBB", "", "ERROR(Fail)"), None
-    yield ("再試行で成功した局", got[0], ("JA1AAA", "×", "OK"),
-           "再試行で成功しても STATUS が ERROR のまま残り、転送不可局リストから漏れる")
+    yield ("再試行で成功した局", got[0], ("JA1AAA", "×", "OK"), None)
+
+    def broken(*a):
+        raise RuntimeError()
+
+    m.build_driver = broken
+    got = m.worker(1, ["JA1AAA"], True, None, 0, 1, False, 1, 1, threading.Lock(), {"done": 0})
+    yield "ワーカーの異常終了でも局を残す", got, [("JA1AAA", "", "ERROR(RuntimeError)")], None
+
+    # 前の局の結果が画面に残っていても、今の局の結果を返す
+    m = load(root, "check_jarl_membership.py")
+
+    class Page:
+        def __init__(self): self.shown, self.text, self.next = True, "前の局の結果", ""
+        def clear(self): pass
+        def send_keys(self, call): self.next = f"{call}の結果"
+        def click(self): self.updating = True
+        def find_element(self, by, id): return self
+        def find_elements(self, by, id): return [self] if self.shown else []
+        def execute_script(self, js, el): self.shown = False
+
+    class Wait:
+        def __init__(self, page, timeout): self.page = page
+        def until(self, id):
+            if id == m.RESULT_ELEMENT_ID and not self.page.shown:  # 古い結果が無ければ更新を待てる
+                self.page.shown, self.page.text = True, self.page.next
+            return self.page
+
+    m.WebDriverWait = Wait
+    m.EC = type("EC", (), {"presence_of_element_located": staticmethod(lambda x: x[1])})
+    m.By = type("By", (), {"ID": "id"})
+    m.StaleElementReferenceException = Fail
+    page = Page()
+    yield "前の局の結果を読まない", [m.search_one(page, c) for c in ("JA1AAA", "JA2BBB")], ["JA1AAAの結果", "JA2BBBの結果"], None

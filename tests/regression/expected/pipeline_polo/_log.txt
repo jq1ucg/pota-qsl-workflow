@@ -16,10 +16,7 @@ $ polo-lotw-fill.py -p ref.csv 1.adi -o 2.adi
 [polo-lotw-fill.py] exit=0
 --- stderr
 [info] POTA-REF.csv読み込み中: ref.csv (2件)
-[warn] レコード4(POTA JP-0209): 複数県にまたがる公園でCOMMENTに県マーカーが無く、-c/--choiceの指定も無いため、先頭候補を使用
-[warn] レコード5(POTA JP-0209): COMMENT中の県マーカー(JP-TK)が候補行と一致しません
-[warn] レコード5(POTA JP-0209): 複数県にまたがる公園でCOMMENTに県マーカーが無く、-c/--choiceの指定も無いため、先頭候補を使用
-完了(v<VER>): 総レコード数 5 件 / MY_STATE付与 5 件 / MY_CNTY付与 5 件 / jccjcgaja付与 5 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 警告 3 件
+完了(v<VER>): 総レコード数 5 件 / MY_STATE付与 5 件 / MY_CNTY付与 5 件 / jccjcgaja付与 5 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 警告 0 件
 [info] 出力ファイルに書き込み完了: 2.adi
 --- stdout
 
@@ -35,7 +32,7 @@ $ polo_build_qsl_cards.py 2.adi -s JL1ICY -a -L -o cards
 [polo_build_qsl_cards.py] exit=0
 --- stderr
 [info] pota.app APIから日本全公園情報を取得中: https://api.pota.app/program/parks/JP
-[info] 公園情報 6件を取得
+[info] 公園情報 9件を取得
 --- stdout
 バージョン: <VER>
 総QSO数: 5

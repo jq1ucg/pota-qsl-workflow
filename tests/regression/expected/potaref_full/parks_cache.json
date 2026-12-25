@@ -19,6 +19,21 @@
     "locdesc": "",
     "lon": null
   },
+  "JP-0600": {
+    "lat": 37.4,
+    "locdesc": "JP-FS",
+    "lon": 140.3
+  },
+  "JP-0601": {
+    "lat": 43.0,
+    "locdesc": "JP-HK",
+    "lon": 142.9
+  },
+  "JP-0602": {
+    "lat": 35.7,
+    "locdesc": "JP-GF,JP-TY",
+    "lon": 136.9
+  },
   "JP-0777": {
     "lat": 35.5,
     "locdesc": "JP-KN",

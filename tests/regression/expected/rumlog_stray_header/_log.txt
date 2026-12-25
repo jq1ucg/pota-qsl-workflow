@@ -1,0 +1,8 @@
+$ rumlogng-merge-adif.py stray.adi -o out.adi
+[rumlogng-merge-adif.py] exit=0
+--- stderr
+  読込: stray.adi (1件 / 採用1件)
+完了(v<VER>): 総レコード数 1 件 / 出力 1 件 / my_pota_refあり 1 件 / my_pota_refなし 0 件
+[info] 出力ファイルに書き込み完了: out.adi
+--- stdout
+
