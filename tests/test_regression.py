@@ -120,6 +120,14 @@ class TestAllScripts(Case):
         self.assertEqual(set(SCRIPTS) - used, set(), "試験の無いスクリプト")
 
 
+class TestGolden(Case):
+    def test_whole_outputs(self):
+        """tests/run.py (出力全体を tests/golden と比較)"""
+        r = subprocess.run([sys.executable, str(ROOT / "tests/run.py")], env=ENV,
+                           stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 class TestMerge(Case):
     def test_rumlogng(self):
         # ヘッダ無しで始まるファイル、重複、日本語を含む値
@@ -143,6 +151,20 @@ class TestMerge(Case):
         self.assertEqual([r["CALL"] for r in out], ["JA1AAA", "JA1BBB"])
         self.assertEqual(out[0]["COMMENTS"], "JP-9001 架空公園")
         self.assertEqual(out[1]["COMMENTS"], "memo JP-9001 架空公園")
+
+
+    def test_polo_rerun_skips_previous_output(self):
+        """*.adi -o merged.adi を繰り返しても増えない"""
+        a = self.adif("a.adi", qso("JA1AAA"))
+        self.run_script("polo-merge-adif.py", a, "-o", "merged.adi")
+        for _ in range(2):
+            self.run_script("polo-merge-adif.py", a, "merged.adi", "-o", "merged.adi")
+        self.assertEqual(len(self.records("merged.adi")), 1)
+        # 自作でないファイルは、出力先と同じでも読み飛ばさない
+        b = self.adif("b.adi", qso("JA1BBB"))
+        r = self.run_script("polo-merge-adif.py", a, b, "-o", "b.adi")
+        self.assertEqual(len(self.records("b.adi")), 2)
+        self.assertIn("警告", r.stderr)
 
 
 class TestDedupe(Case):
@@ -200,6 +222,11 @@ class TestLotw(Case):
         self.assertEqual(out[0]["QTH"], "長野県")
         for r in out:
             self.assertEqual((r["MY_STATE"], r["JCCJCGAJA"]), ("11", "JCC1101"))
+
+    def test_fill_without_qso_adds_nothing(self):
+        src = self.write("none.adi", "test\n<EOH>\n")
+        self.run_script("polo-lotw-fill.py", "-p", self.table, src, "-o", "out.adi")
+        self.assertEqual((self.dir / "out.adi").read_text(encoding="utf-8"), "test\n<EOH>\n")
 
     def test_cnty_format(self):
         # TQSL 2.8.6 は "11,1101" を受け付けない (docs/lotw-tqsl.md)
@@ -424,12 +451,6 @@ class TestQslCards(Case):
         self.assertNotIn("MY_POTA_REF", out[1])
         self.assertNotIn("APP_CQRLOG_PROFILE", out[1])
 
-    def test_per_label_must_be_positive(self):
-        src = self.write("in.csv", "CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\n"
-                                   "JA1AAA,20260101,0101,40m,CW,599,599,\n")
-        for n in ("0", "-1"):
-            self.run_script("pivot_qso_for_glabels.py", src, "-o", "o.csv", "--per-label", n, rc=2)
-
     def test_leftover_stations_are_reported(self):
         """同じ出力先を使い回すと、前回の局がラベルに混ざる"""
         for name in ("build_qsl_cards.py", "polo_build_qsl_cards.py"):
@@ -441,6 +462,23 @@ class TestQslCards(Case):
                 self.assertTrue((self.dir / out / "detail/JA1AAA.csv").exists(), "勝手に消さない")
                 self.assertEqual(self.run_script(name, b, "-o", out, "--clean").stderr, "")
                 self.assertEqual([p.name for p in (self.dir / out / "detail").iterdir()], ["JA1BBB.csv"])
+
+    def test_pivot_per_call_reports_leftovers(self):
+        """-c の出力先に前回の局が残ると、そのまま印刷される"""
+        head = "CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\n"
+        for call, others in (("JA1AAA", []), ("JA1BBB", ["JA1AAA.5.csv"])):
+            src = self.write("in.csv", f"{head}{call},20260101,0101,40m,CW,599,599,\n")
+            err = self.run_script("pivot_qso_for_glabels.py", src, "-c", "per").stderr
+            self.assertEqual(re.findall(r"\w+\.5\.csv", err), others)
+        self.assertTrue((self.dir / "per/JA1AAA.5.csv").exists(), "勝手に消さない")
+
+    def test_pivot_rejects_bad_per_label(self):
+        src = self.write("in.csv", "CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\n"
+                                   "JA1AAA,20260101,0101,40m,CW,599,599,\n")
+        for n in ("0", "-1"):
+            with self.subTest(n):
+                self.assertIn("--per-label", self.run_script(
+                    "pivot_qso_for_glabels.py", src, "--per-label", n, rc=2).stderr)
 
     def test_build_reads_stdin(self):
         src = self.adif("in.adi", qso("JA1AAA"))
@@ -594,6 +632,15 @@ class TestUtilities(Case):
         for name in ("JA1AAA.csv", "7K1AAA.csv", "KA6ZZZ.csv", "8N3TESTA.5.csv", "8J100A.csv"):
             self.write(name, "")
         self.assertEqual(self.run_script("find_non_ja_calls.py", self.dir, "-c").stdout.split(), ["KA6ZZZ"])
+
+    def test_extract_fd_6dn_replaces_existing_tags(self):
+        """同じタグが二重になると、読む側によって古い値が使われる"""
+        src = self.write("in.adi", qso("JA1AAA", "0000", "20260801", "JA1ZZZ/9", NAME="山田", MY_STATE="99"))
+        self.run_script("extract_fd_6dn.py", src)
+        text = (self.dir / "filterd-FD.adif").read_text(encoding="utf-8")
+        self.assertEqual((text.upper().count("<STATION_CALLSIGN:"), text.upper().count("<MY_STATE:")), (1, 1))
+        r = self.records("filterd-FD.adif")[0]
+        self.assertEqual((r["STATION_CALLSIGN"], r["MY_STATE"], r["NAME"]), ("JL1ICY/1", "10", "山田"))
 
     def test_extract_fd_6dn_uppercase(self):
         src = self.write("in.adi", qso("JA1AAA", "0000", "20260801", "").replace("<eor>", "<EOR>"))

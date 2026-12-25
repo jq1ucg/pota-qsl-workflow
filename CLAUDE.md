@@ -19,6 +19,7 @@ scripts, no build. Comments, help text and user docs are in Japanese.
 ## Read only when needed
 - Options: run `<script> --help`; do not read the whole script for them.
 - Inputs, outputs, special cases, label CSV steps: `docs/scripts.md`.
+- IC-7610 RTTY tool (separate from QSL work): `docs/ic7610/civ-rtty-notes.md`.
 - BEFORE touching LoTW/TQSL code, `MY_STATE`/`MY_CNTY`, `POTA-REF.csv` or Smart
   HAMLOG ADIF, or diagnosing a TQSL error: `docs/lotw-tqsl.md`.
 
@@ -33,6 +34,9 @@ Skills are listed by name only to save tokens (`skillOverrides` in
 - Behavior change or bug fix: add or update a test first and see it fail. A new
   script needs a test, or the suite fails.
 - Expected failures are known issues; when one is fixed, drop the decorator.
+- It also runs `tests/run.py`, which compares whole outputs with `tests/golden`.
+  Intended output change: `python3 tests/run.py --update`, then review
+  `git diff tests/golden`. With a real log: `--real FILE --base main`.
 - Made-up callsigns and parks only. A change that needs TQSL, Chrome or the
   network is not covered: say so.
 

@@ -66,6 +66,7 @@ build_qsl_cards.py との違い:
   QSO_COMMENT,JCCJCGAJA (pivot_qso_for_glabels.pyのデフォルト列順と同一)。
 
 CHANGELOG:
+    1.3.3 (2026-12-24) 公園一覧の取得中に通信が切れると異常終了する不具合を修正。
     1.3.2 (2026-12-24) detail/に前回の局のCSVが残っている場合に警告する(ラベルに混ざる
          ため)。--clean で削除できる。KH0/7K1AAAやVK9X/JA1AAAの局の判定を修正。
          改行・行末空白を含む値で長さがずれる不具合を修正。標準入力("-")に対応。
@@ -98,7 +99,7 @@ CHANGELOG:
          にのみ対応。それ以外のロジックは変更なし。
 """
 
-__version__ = "1.3.2"
+__version__ = "1.3.3"
 
 import argparse
 import csv
@@ -106,7 +107,7 @@ import json
 import os
 import re
 import sys
-import urllib.error
+import http.client
 import urllib.request
 from collections import defaultdict
 from datetime import datetime
@@ -189,7 +190,7 @@ def fetch_jp_parks_from_api(quiet=False):
     try:
         with urllib.request.urlopen(POTA_JP_PARKS_API_URL, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, json.JSONDecodeError) as e:
+    except (OSError, http.client.HTTPException, json.JSONDecodeError) as e:
         print(f"[error] pota.app API取得失敗: {e}", file=sys.stderr)
         return None
 

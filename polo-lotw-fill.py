@@ -47,9 +47,11 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
-  1.3.1  県名と市区町村の県が食い違う行を -c で選んだ場合と、残した既存の
+  1.3.3  県名と市区町村の県が食い違う行を -c で選んだ場合と、残した既存の
          MY_STATEが付与するMY_CNTYと違う県の場合に警告する。-lcの一覧にも
          食い違いを表示する。
+  1.3.2  QSOが0件のADIFに、余分な<eor>を書く不具合を修正。
+  1.3.1  旧形式のMY_CNTY("09,0908")を、公園が突合できないレコードでも直す。
   1.3.0  MY_CNTYを "21,2105" から "2105" に変更(TQSL 2.8.6が前者を拒否する
          ため)。既存の旧形式の値も直す。複数行ある公園は自局の /n と同じ
          エリアの行を選ぶ。"JP-0001,JP-0002" は先頭の公園で突合する。
@@ -72,7 +74,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.3.1"
+VERSION = "1.3.3"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -326,6 +328,10 @@ def main():
     out_records = []
     for idx, record in enumerate(records, 1):
         stats["total"] += 1
+        old_cnty = field_value(record, MY_CNTY_TAG_RE).strip()
+        if old_cnty != plain_cnty(old_cnty):
+            record = replace_or_append_field(record, "my_cnty", plain_cnty(old_cnty), MY_CNTY_TAG_RE)
+            stats["cnty_repaired"] += 1
 
         comment_m = COMMENT_RE.search(record)
         comment = comment_m.group(1) if comment_m else ""
@@ -368,10 +374,6 @@ def main():
             continue
 
         new_record = record
-        old_cnty = field_value(record, MY_CNTY_TAG_RE).strip()
-        if old_cnty != plain_cnty(old_cnty):
-            new_record = replace_or_append_field(new_record, "my_cnty", plain_cnty(old_cnty), MY_CNTY_TAG_RE)
-            stats["cnty_repaired"] += 1
         has_state = bool(field_value(record, MY_STATE_TAG_RE).strip())
         has_cnty = bool(old_cnty)
 
@@ -401,7 +403,7 @@ def main():
 
         out_records.append(new_record)
 
-    body_out = "<eor>".join(out_records) + "<eor>" + footer
+    body_out = "<eor>".join(out_records + [footer])
     result = header + body_out
 
     for w in warnings:

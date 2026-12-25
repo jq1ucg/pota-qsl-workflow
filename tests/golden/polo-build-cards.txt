@@ -1,0 +1,70 @@
+$ polo_build_qsl_cards.py polo1.adi
+[exit 0]
+--- stdout
+バージョン: {VERSION}
+総QSO数: 2
+局数(uniq): 2
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          1件 -> JA1QRA.adif
+JA1QRA          1件
+JK1QRC          1件 -> JK1QRC.adif
+JK1QRC          1件  #POTA番号なし：20260801
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (2ファイル)
+サマリ出力: output/ADIF-Summary-{NOW}.txt
+サマリ出力: output/CSV-Summary-{NOW}.txt
+
+=== output/ADIF-Summary-{NOW}.txt
+バージョン: {VERSION}
+総QSO数: 2
+局数(uniq): 2
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          1件 -> JA1QRA.adif
+JK1QRC          1件 -> JK1QRC.adif
+
+=== output/CSV-Summary-{NOW}.txt
+バージョン: {VERSION}
+総QSO数: 2
+局数(uniq): 2
+出力先: {DIR}/output
+------------------------------------------------------------
+JA1QRA          1件
+JK1QRC          1件  #POTA番号なし：20260801
+------------------------------------------------------------
+サマリCSV作成: output/qsl_cards.csv
+明細CSV作成: output/detail/ (2ファイル)
+
+=== output/JA1QRA.adif
+ADIF Export from Ham2K Portable Logger\r
+POTA at JP-1181 架空の森公園 on 2026-08-01\r
+<ADIF_VER:5>3.1.4\r
+<PROGRAMID:4>POLO\r
+<EOH>\r
+\r
+<CALL:6>JA1QRA <QSO_DATE:8>20260801 <TIME_ON:6>010000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <STATION_CALLSIGN:8>JS1QSL/1 <COMMENTS:41>TNX QSO es POTA JP-1181 ACT ! || CU AGN ! <eor>\r
+
+=== output/JK1QRC.adif
+ADIF Export from Ham2K Portable Logger\r
+POTA at JP-1181 架空の森公園 on 2026-08-01\r
+<ADIF_VER:5>3.1.4\r
+<PROGRAMID:4>POLO\r
+<EOH>\r
+\r
+<CALL:10>HL1/JK1QRC <QSO_DATE:8>20260801 <TIME_ON:6>010100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <COMMENTS:9>有難う <QSLMSG:18>旧メッセージ <eor>\r
+
+=== output/detail/JA1QRA.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+JA1QRA,20260801,010000,20m,SSB,59,59,My POTA Act Ref# TNX QSO es POTA JP-1181 ACT ! || CU AGN !\r
+
+=== output/detail/JK1QRC.csv
+CALL,QSO_DATE,TIME_ON,BAND,MODE,RST_SENT,RST_RCVD,QSO_COMMENT\r
+HL1/JK1QRC,20260801,010100,20m,SSB,59,59,My POTA Act Ref# 有難う\r
+
+=== output/qsl_cards.csv
+CALL,QSO_COUNT,FIRST_DATE,LAST_DATE,BANDS,MODES,RST,NAME,QTH,GRIDSQUARE,QSO_DETAIL,QSO_COMMENT\r
+JA1QRA,1,20260801,20260801,20m,SSB,59,,,,2026-08-01 01:00 20m SSB 59/59,My POTA Act Ref# TNX QSO es POTA JP-1181 ACT ! || CU AGN !\r
+JK1QRC,1,20260801,20260801,20m,SSB,59,,,,2026-08-01 01:01 20m SSB 59/59,My POTA Act Ref# 有難う\r
+

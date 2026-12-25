@@ -1,0 +1,34 @@
+$ build_pota_ref_csv.py -i polo1.adi -o blank.csv --parks-json parks.json --no-muni
+[exit 0]
+--- stderr
+[info] -i指定によりADIFファイル 1件を対象とします(ディレクトリ再帰検索は行いません)
+[warn] polo1.adi レコード1: STATION_CALLSIGNタグが無いためスキップ
+[info] (エリア,公園REF) のユニークな組み合わせ 1件を抽出
+[info] 既存0件 / 新規1件
+[info] 公園情報キャッシュを使用: parks.json
+[info] 追加行数: 1
+[info] blank.csv を更新しました(合計1行)
+
+$ polo-lotw-fill.py polo1.adi -p blank.csv -o out.adi
+[exit 0]
+--- stderr
+[info] POTA-REF.csv読み込み中: blank.csv (1件)
+[warn] レコード1(POTA JP-1181): POTA-REF.csvにJCC/JCG/AJA情報が無いためMY_STATE/MY_CNTY/jccjcgajaタグを付与できません
+[warn] レコード2(POTA JP-1181): POTA-REF.csvにJCC/JCG/AJA情報が無いためMY_STATE/MY_CNTY/jccjcgajaタグを付与できません
+完了(v{VERSION}): 総レコード数 2 件 / MY_STATE付与 0 件 / MY_CNTY付与 0 件 / jccjcgaja付与 0 件 / my_pota_refタグなし 0 件 / 公園REF未突合 0 件 / JCC/JCG/AJA情報なしのため未付与 2 件 / 既存のため未上書き 0 件 / 旧形式MY_CNTYの修正 0 件 / 警告 2 件
+[info] 出力ファイルに書き込み完了: out.adi
+
+=== blank.csv
+JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡名,JCC/JCG/AJA
+1,JP-1181,JP-TK(東京都),,
+
+=== out.adi
+ADIF Export from Ham2K Portable Logger
+POTA at JP-1181 架空の森公園 on 2026-08-01
+<ADIF_VER:5>3.1.4
+<PROGRAMID:4>POLO
+<EOH>
+
+<CALL:6>JA1QRA <QSO_DATE:8>20260801 <TIME_ON:6>010000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <STATION_CALLSIGN:8>JS1QSL/1 <COMMENTS:41>TNX QSO es POTA JP-1181 ACT ! || CU AGN ! <eor>
+<CALL:10>HL1/JK1QRC <QSO_DATE:8>20260801 <TIME_ON:6>010100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <COMMENTS:9>有難う <QSLMSG:18>旧メッセージ <eor>
+

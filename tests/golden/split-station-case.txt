@@ -1,0 +1,18 @@
+$ split_adif_by_station_callsign.py station_case.adif
+[exit 0]
+--- stderr
+完了(v{VERSION}): 総レコード数 2 件 / 出力 2 件 / STATION_CALLSIGNなし(スキップ) 0 件
+  JS1QSL/1: 2 件 -> output/{TODAY}-JS1QSL-1_lotw.adif
+
+=== output/{TODAY}-JS1QSL-1_lotw.adif
+ADIF Export split by split_adif_by_station_callsign.py v{VERSION} (STATION_CALLSIGN=JS1QSL/1)
+<PROGRAMID:30>split_adif_by_station_callsign
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<CALL:6>JA1QRA<QSO_DATE:8>20260801<STATION_CALLSIGN:8>js1qsl/1 <eor>
+
+<CALL:6>JA1QRB<QSO_DATE:8>20260801<STATION_CALLSIGN:8>JS1QSL/1 <eor>
+
+

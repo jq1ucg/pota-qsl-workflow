@@ -21,7 +21,14 @@ polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFに�
     --version      バージョン番号を表示して終了
 
 変更履歴:
-    1.1.2  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
+    1.1.4  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
+    1.1.3  出力ファイルが入力にも含まれ、それが本スクリプトの前回の出力なら
+           読み飛ばす(警告だけではQSOが実行のたびに倍増するため)。
+    1.1.2  COMMENTS等の長さが文字数で数えられた日本語のADIFで、-a/-cの内容が
+           値の途中に入る不具合を修正。出力ファイルが入力にも含まれる場合
+           (*.adi -o merged.adi の2回目など)に、QSOが二重になる恐れを警告する。
+           入力が1つも見つからない場合は、出力ファイルを空で上書きせずエラー終了
+           する。末尾などにあるタグの無い文字列を、QSOとして出力しない。
     1.1.1  改行・行末空白を含む値で長さがずれる不具合と、長さが文字の途中を指す
            値で異常終了する不具合を修正。
 """
@@ -31,7 +38,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.2"
+VERSION = "1.1.4"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -69,9 +76,26 @@ def parse_records(text: str):
     body = text[m.end():] if m else text
     records = []
     for chunk in EOR_RE.split(body):
-        if chunk.strip():
+        if FIELD_RE.search(chunk):  # タグの無い文字列はQSOではない
             records.append(trim_record(chunk))
     return records
+
+
+def field_value_end(record: str, m) -> int:
+    """FIELD_REのマッチmの値が終わる位置を返す。ADIFの長さはバイト数だが、
+    次の2つの誤った宣言長は、正しい値の終わりに補正する。
+      - 文字数で数えている(日本語の値で、バイト数より短い)
+      - 長すぎて、次のタグの"<"まで含んでいる"""
+    start = m.end()
+    length = int(m.group(2))
+    nxt = FIELD_RE.search(record, start)
+    actual = record[start:nxt.start() if nxt else len(record)].rstrip()
+    if len(actual) == length != len(actual.encode("utf-8")):
+        return start + length
+    end = value_end(record, start, length)
+    if nxt and nxt.start() < end < nxt.end():
+        return nxt.start()
+    return end
 
 
 def record_fields(record: str) -> dict:
@@ -79,10 +103,7 @@ def record_fields(record: str) -> dict:
     fields = {}
     for match in FIELD_RE.finditer(record):
         tag = match.group(1).upper()
-        length = int(match.group(2))
-        start = match.end()
-        value = record[start:start + length]
-        fields[tag] = value
+        fields[tag] = record[match.end():field_value_end(record, match)]
     return fields
 
 
@@ -91,15 +112,12 @@ def add_field(record: str, tag_name: str, text: str, replace: bool = False) -> s
     if not text:
         return record
 
-    tag_re = re.compile(rf"<{tag_name}:(\d+)(?::[^>]*)?>", re.IGNORECASE)
+    tag_re = re.compile(rf"<({tag_name}):(\d+)(?::[^>]*)?>", re.IGNORECASE)
     m = tag_re.search(record)
     if m:
-        byte_length = int(m.group(1))
-        start = m.end()
-        # ADIFの長さはバイト数なので、バイト単位で値を切り出す
-        end = value_end(record, start, byte_length)
-        old_value = record[start:end]
-        new_value = text if replace else f"{old_value} {text}"
+        end = field_value_end(record, m)
+        old_value = record[m.end():end]
+        new_value = text if replace or not old_value else f"{old_value} {text}"
         new_tag = f"<{tag_name}:{len(new_value.encode('utf-8'))}>{new_value}"
         return record[:m.start()] + new_tag + record[end:]
     else:
@@ -151,6 +169,11 @@ def main():
             skipped_files.append(fname)
             continue
         text = path.read_bytes().decode('utf-8', errors='replace')
+        if len(args.files) > 1 and path.resolve() == Path(args.output).resolve():
+            if text.startswith("ADIF Export merged by polo-merge-adif.py"):
+                print(f"警告: {fname} は前回の出力のため読み飛ばします", file=sys.stderr)
+                continue
+            print(f"警告: 入力の {fname} は出力ファイルでもあるため、結果で上書きします", file=sys.stderr)
 
         comment_parts = []
         if args.a:
@@ -177,6 +200,8 @@ def main():
         print(f"  読込: {fname} ({len(records)}件)"
               f"{f' [{target_tag}: {comment_text}]' if comment_text else ''}", file=sys.stderr)
 
+    if len(skipped_files) == len(args.files):
+        sys.exit(f"エラー: 入力ファイルが見つかりません: {skipped_files}")
     if skipped_files:
         print(f"警告: 見つからないファイルをスキップしました: {skipped_files}", file=sys.stderr)
 

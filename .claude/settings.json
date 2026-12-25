@@ -26,6 +26,23 @@
     "anthropic-skills:pdf": "name-only",
     "anthropic-skills:pptx": "name-only",
     "anthropic-skills:skill-creator": "name-only",
-    "anthropic-skills:xlsx": "name-only"
+    "anthropic-skills:xlsx": "name-only",
+    "fewer-permission-prompts": "name-only",
+    "android-widget-builder": "name-only",
+    "artifact-emulator": "name-only",
+    "built-in-browser": "name-only",
+    "chrome-browser": "name-only",
+    "computer-use": "name-only",
+    "deep-research": "name-only",
+    "docs": "name-only",
+    "docx": "name-only",
+    "google-workspace": "name-only",
+    "import-memory": "name-only",
+    "iphone-widget-builder": "name-only",
+    "morning": "name-only",
+    "pdf": "name-only",
+    "pptx": "name-only",
+    "skill-creator": "name-only",
+    "xlsx": "name-only"
   }
 }

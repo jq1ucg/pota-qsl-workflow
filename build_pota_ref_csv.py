@@ -121,6 +121,17 @@ jarl_area_pota_mapping.csv(JARLエリア番号↔都道府県↔POTA県コード
                         --dry-runでも-uがADIFを書き換える不具合、-uのバックアップが
                         元ファイルと一致しない不具合を修正。通信失敗の結果を
                         キャッシュし続けない。"JP-0001,JP-0002" を公園ごとに扱う。
+    1.8.2 (2026-12-24) 【重要・不具合修正】
+                        - 町村名の末尾一致で別の町村を選び、JCG番号や郡名を誤る不具合を修正
+                          (番号: 石川県能登町、福井県越前町、岐阜県白川村。
+                          郡名のみ: 北海道清水町)。
+                        - 市名の「郡」までで切れる不具合を修正(郡山市→「郡」など、
+                          郡山市・郡上市・蒲郡市・大和郡山市・小郡市。番号は正しかった)。
+                        - 郡の無い東京都の島の町村に、支庁のJCG番号が付かない不具合を修正。
+                        - 1.8.1以前の--muni-cacheは上の誤りを含みうるため、自動で再取得
+                          する。再取得に失敗した場合は、キャッシュ済みの値を残す。
+                        既存のPOTA-REF.csvの行は更新されないため、上記の町村・市・島の
+                        公園がある場合は、その行を直すか-nで作り直すこと。
 """
 
 import argparse
@@ -136,7 +147,7 @@ import time
 import urllib.parse
 import urllib.request
 
-__version__ = "1.8.1"
+__version__ = "1.8.2"
 
 DEFAULT_JOBS = 10
 # 通信の失敗(URLError・タイムアウト・切断はOSError)。1件の失敗で全体を止めない
@@ -150,6 +161,7 @@ GEOLONIA_JA_URL = "https://geolonia.github.io/japanese-addresses/api/ja.json"
 JARL_JCC_URL = "https://www.jarl.org/Japanese/A_Shiryo/A-2_jcc-jcg/jcc-list.txt"
 JARL_JCG_URL = "https://www.jarl.org/Japanese/A_Shiryo/A-2_jcc-jcg/jcg-list.txt"
 JARL_AJA_URL = "https://www.jarl.org/Japanese/A_Shiryo/A-2_jcc-jcg/ku-list.txt"
+MUNI_CACHE_REV = 2  # --muni-cacheの各項目に付ける番号。変換方法を直したら上げる
 GSI_REQUEST_INTERVAL_SEC = 0.5  # GSI APIへの負荷軽減用のウェイト(ワーカースレッドごと)
 
 CSV_HEADER = ["JARLエリア番号", "公園REF番号", "JP都道府県名", "都道府県名+市区/郡名", "JCC/JCG/AJA"]
@@ -275,7 +287,9 @@ def load_geolonia_pref_cities(verbose=False):
     return data
 
 
-GUN_PREFIX_RE = re.compile(r"^(.*?郡)")  # 非貪欲(「上郡町」のように町名自体に郡を含む例への対策)
+# 「〇〇郡△△町」の郡名部分。非貪欲(「上郡町」のように町名自体に郡を含む例への対策)。
+# 町・村で終わるものに限る(「郡山市」「蒲郡市」などの市名を郡として切らない)
+GUN_PREFIX_RE = re.compile(r"^(.+?郡)(?=.+[町村]$)")
 
 
 def build_muni_award_unit_map(muni_master, geolonia_pref_cities, jarl_master, verbose=False):
@@ -294,6 +308,13 @@ def build_muni_award_unit_map(muni_master, geolonia_pref_cities, jarl_master, ve
         if full_name is None:
             for c in candidates:
                 if _norm_kana(c) == _norm_kana(short_name):
+                    full_name = c
+                    break
+        if full_name is None:
+            # 「郡名+町村名」の完全一致を優先する(「能登町」で「鹿島郡中能登町」を選ばない)
+            for c in candidates:
+                gun = GUN_PREFIX_RE.match(c)
+                if gun and _norm_kana(c[gun.end():]) == _norm_kana(short_name):
                     full_name = c
                     break
         if full_name is None:
@@ -319,7 +340,8 @@ def build_muni_award_unit_map(muni_master, geolonia_pref_cities, jarl_master, ve
                 jarl_master, pref, full_name, gun_base=gun_base, town_short=short_name)
         else:
             award_map[muni_cd] = pref + full_name
-            jarl_award_map[muni_cd] = lookup_jarl_award(jarl_master, pref, full_name)
+            jarl_award_map[muni_cd] = lookup_jarl_award(
+                jarl_master, pref, full_name, town_short=short_name)
 
     if verbose:
         jarl_hit = sum(1 for v in jarl_award_map.values() if v)
@@ -417,7 +439,7 @@ def load_jarl_award_master(verbose=False):
         for child in g["children"]:
             jcg_children[(area2, _norm_kana(child))] = g["code"]
         base = _JCG_BASE_RE.match(g["kanji"]).group(1)
-        jcg_base_lists.setdefault((area2, base), []).append(g["code"])
+        jcg_base_lists.setdefault((area2, _norm_kana(base)), []).append(g["code"])
     result["jcg_children"] = jcg_children
     result["jcg_base"] = {k: v[0] for k, v in jcg_base_lists.items() if len(v) == 1}
 
@@ -494,16 +516,18 @@ def resolve_all_municipalities(sorted_refs, park_info, cache, award_map, jarl_aw
     """キャッシュにない公園REFについて、GSI逆ジオコーディングAPIを並列(jobs並列)で問い合わせ、
     結果({"muni":都道府県+市区/郡名, "jarl":JCC/JCG/AJA番号})をcacheに書き込む。
     lat/lonが無い、またはpark_infoに無いものは cache[ref] = {"muni": None, "jarl": None} とする。
-    旧バージョンのキャッシュ(文字列やjarlキー欠落)や、通信失敗などで値が空のものは
-    不完全とみなし再取得する。"""
+    旧バージョンのキャッシュや、通信失敗などで値が空のものは再取得する。
+    取得に失敗した場合は、キャッシュ済みの値を消さずに残す。"""
     to_query = []
     for ref in sorted_refs:
         entry = cache.get(ref)
-        if isinstance(entry, dict) and entry.get("muni") and entry.get("jarl"):
+        if (isinstance(entry, dict) and entry.get("rev") == MUNI_CACHE_REV
+                and entry.get("muni") and entry.get("jarl")):
             continue
+        if not isinstance(entry, dict):
+            cache[ref] = {"muni": None, "jarl": None}
         info = park_info.get(ref)
         if info is None or not info["lat"] or not info["lon"]:
-            cache[ref] = {"muni": None, "jarl": None}
             continue
         to_query.append((ref, info["lat"], info["lon"]))
 
@@ -532,7 +556,8 @@ def resolve_all_municipalities(sorted_refs, park_info, cache, award_map, jarl_aw
         futures = {executor.submit(worker, item): item[0] for item in to_query}
         for future in concurrent.futures.as_completed(futures):
             ref, lat, lon, muni_cd, muni, jarl = future.result()
-            cache[ref] = {"muni": muni, "jarl": jarl}
+            if muni and (jarl or not cache[ref].get("jarl")):
+                cache[ref] = {"muni": muni, "jarl": jarl, "rev": MUNI_CACHE_REV}
             done += 1
             if not quiet:
                 print(f"[progress] {done}/{total} {ref}: lat={lat} lon={lon} "

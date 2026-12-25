@@ -102,9 +102,15 @@ CHANGELOG:
           (模擬ページで再現・確認。実サイトでは未確認)。
         - HL1/JA1AAA を "HL1" として検索する不具合を修正。
         - ワーカー異常終了時、担当していた局をERRORとして結果に残す。
+    1.2.3 (2026-12-24)
+        - 検索に失敗した時はページを開き直す(遅れて届いた結果を、次の局の結果と
+          して読まないため)。
+        - chromedriverとの通信タイムアウト1回で、ワーカーの残り全局がERRORになる
+          不具合を修正(その局だけ再試行する)。
+        - 1.2.1以前の結果には誤りが含まれうるため、再検索を推奨。
 """
 
-__version__ = "1.2.2"
+__version__ = "1.2.3"
 
 import argparse
 import csv
@@ -388,8 +394,12 @@ def worker(worker_id: int, calls: list[str], headless: bool, chromedriver_path: 
                     text = search_one(driver, call)
                     status = "OK"  # 再試行で成功した場合に、前回の失敗を残さない
                     break
-                except (TimeoutException, WebDriverException) as e:
+                except Exception as e:  # chromedriverとの通信タイムアウト(urllib3)も含む
                     status = f"ERROR({e.__class__.__name__})"
+                    try:
+                        driver.get(JARL_URL)
+                    except Exception:
+                        pass
                     if attempt <= retries:
                         print(f"  [worker{worker_id}] {call} 失敗(試行{attempt}): "
                               f"{e.__class__.__name__} -> {1.0 * attempt:.0f}秒後に再試行", file=sys.stderr)
