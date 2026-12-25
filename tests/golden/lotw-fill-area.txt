@@ -1,0 +1,89 @@
+$ smarthamlog_lotw_upload.py hamlog.adi -p area.csv --tqsl none --tqsl-config config.xml
+[exit 0]
+--- stderr
+[info] POTA-REF.csv読み込み: area.csv (1件)
+[error] hamlog.adi#5(CALL=JA1QRE 20260801 0052): MODE がありません -> スキップ
+[warn] hamlog.adi#3(CALL=JA1QRC 20260801 0050): FREQ '14' がBAND 40m の範囲外のため削除
+[warn] hamlog.adi#4(CALL=JA1QRD 20260801 0051): 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+[warn] TQSLの選択肢に無い市郡区: MY_STATE=09 MY_CNTY=0999 (公園: JP-1181)
+[info] TQSL config.xml で局所在地を事前チェック: config.xml (要確認 1 組)
+整形完了(v{VERSION}): 入力 5 件 / 出力 4 件 / スキップ 1 件 / 期間外 0 件 / 重複除去 0 件
+  FREQ修正 1 / FREQ削除 1 / my_pota_ref補完 3 / MY_STATE付与 2 / MY_CNTY付与 2 / DSTAR変換 0 / 公園REF未突合 1 / 警告 2
+  JS1QSL/0: 1 件 -> output/{TODAY}-JS1QSL-0_lotw.adif  (Station Location: POTA-0AREA)
+  JS1QSL/1: 3 件 -> output/{TODAY}-JS1QSL-1_lotw.adif  (Station Location: POTA-1AREA)
+[dry-run] tqsl -d -x -q -a compliant -l POTA-0AREA -f update -u output/{TODAY}-JS1QSL-0_lotw.adif
+[dry-run] tqsl -d -x -q -a compliant -l POTA-1AREA -f update -u output/{TODAY}-JS1QSL-1_lotw.adif
+[info] 実際に送るには --upload を付けて再実行してください
+
+$ split_adif_by_station_callsign.py hamlog.adi -o split
+[exit 0]
+--- stderr
+完了(v{VERSION}): 総レコード数 5 件 / 出力 5 件 / STATION_CALLSIGNなし(スキップ) 0 件
+  JS1QSL/0: 1 件 -> split/{TODAY}-JS1QSL-0_lotw.adif
+  JS1QSL/1: 4 件 -> split/{TODAY}-JS1QSL-1_lotw.adif
+
+$ polo-lotw-fill.py hamlog.adi -p area.csv --pota-field MY_SIG_INFO -o area.adi
+[exit 0]
+--- stderr
+[info] POTA-REF.csv読み込み中: area.csv (1件)
+[warn] レコード3: MY_SIG_INFOタグなし
+[warn] レコード4: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+[warn] レコード5: MY_SIG_INFOタグなし
+完了(v{VERSION}): 総レコード数 5 件 / MY_STATE付与 2 件 / MY_CNTY付与 2 件 / jccjcgaja付与 2 件 / MY_SIG_INFOタグなし 2 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 旧形式MY_CNTYの修正 1 件 / 警告 3 件
+[info] 出力ファイルに書き込み完了: area.adi
+
+=== area.adi
+Smart HAMLOG
+<EOH>
+<CALL:6>JA1QRA<QSO_DATE:8>20260802<TIME_ON:4>0100<BAND:3>40m<MODE:3>SSB<FREQ:7>7.005.5<STATION_CALLSIGN:8>JS1QSL/0<MY_SIG:4>POTA<MY_SIG_INFO:7>JP-1181<COMMENT:9>日本語 <my_state:2>09  <my_cnty:4>0999  <jccjcgaja:7>JCC0999 <eor>
+<CALL:6>JA1QRB<QSO_DATE:8>20260801<TIME_ON:4>0100<BAND:3>40m<MODE:12>DIGITALVOICE<SUBMODE:5>DSTAR<STATION_CALLSIGN:8>js1qsl/1<MY_SIG:4>POTA<MY_SIG_INFO:7>JP-1181 <my_state:2>16  <my_cnty:4>1699  <jccjcgaja:7>JCC1699 <eor>
+<CALL:6>JA1QRC<QSO_DATE:8>20260801<TIME_ON:4>0050<BAND:3>40m<MODE:3>SSB<FREQ:2>14<STATION_CALLSIGN:8>JS1QSL/1<MY_POTA_REF:7>JP-1181<MY_STATE:2>16<my_cnty:4>1699 <eor>
+<CALL:6>JA1QRD<QSO_DATE:8>20260801<TIME_ON:4>0051<BAND:3>40m<MODE:3>SSB<STATION_CALLSIGN:8>JS1QSL/1<MY_SIG:4>POTA<MY_SIG_INFO:7>JP-9999<eor>
+<CALL:6>JA1QRE<QSO_DATE:8>20260801<TIME_ON:4>0052<BAND:3>40m<STATION_CALLSIGN:8>JS1QSL/1<eor>
+
+=== output/{TODAY}-JS1QSL-0_lotw.adif
+ADIF for LoTW by smarthamlog_lotw_upload.py v{VERSION} (STATION_CALLSIGN=JS1QSL/0)
+<ADIF_VER:5>3.1.4
+<PROGRAMID:23>smarthamlog_lotw_upload
+<PROGRAMVERSION:6>{VERSION}
+<EOH>
+
+<CALL:6>JA1QRA <QSO_DATE:8>20260802 <TIME_ON:4>0100 <BAND:3>40m <MODE:3>SSB <FREQ:6>7.0055 <STATION_CALLSIGN:8>JS1QSL/0 <MY_SIG:4>POTA <MY_SIG_INFO:7>JP-1181 <COMMENT:9>日本語 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>09 <MY_CNTY:4>0999 <JCCJCGAJA:7>JCC0999 <EOR>
+
+=== output/{TODAY}-JS1QSL-1_lotw.adif
+ADIF for LoTW by smarthamlog_lotw_upload.py v{VERSION} (STATION_CALLSIGN=JS1QSL/1)
+<ADIF_VER:5>3.1.4
+<PROGRAMID:23>smarthamlog_lotw_upload
+<PROGRAMVERSION:6>{VERSION}
+<EOH>
+
+<CALL:6>JA1QRC <QSO_DATE:8>20260801 <TIME_ON:4>0050 <BAND:3>40m <MODE:3>SSB <STATION_CALLSIGN:8>JS1QSL/1 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>16 <MY_CNTY:4>1699 <JCCJCGAJA:7>JCC1699 <EOR>
+<CALL:6>JA1QRD <QSO_DATE:8>20260801 <TIME_ON:4>0051 <BAND:3>40m <MODE:3>SSB <STATION_CALLSIGN:8>JS1QSL/1 <MY_SIG:4>POTA <MY_SIG_INFO:7>JP-9999 <MY_POTA_REF:7>JP-9999 <EOR>
+<CALL:6>JA1QRB <QSO_DATE:8>20260801 <TIME_ON:4>0100 <BAND:3>40m <MODE:12>DIGITALVOICE <SUBMODE:5>DSTAR <STATION_CALLSIGN:8>JS1QSL/1 <MY_SIG:4>POTA <MY_SIG_INFO:7>JP-1181 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>16 <MY_CNTY:4>1699 <JCCJCGAJA:7>JCC1699 <EOR>
+
+=== split/{TODAY}-JS1QSL-0_lotw.adif
+ADIF Export split by split_adif_by_station_callsign.py v{VERSION} (STATION_CALLSIGN=JS1QSL/0)
+<PROGRAMID:30>split_adif_by_station_callsign
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<CALL:6>JA1QRA<QSO_DATE:8>20260802<TIME_ON:4>0100<BAND:3>40m<MODE:3>SSB<FREQ:7>7.005.5<STATION_CALLSIGN:8>JS1QSL/0<MY_SIG:4>POTA<MY_SIG_INFO:7>JP-1181<COMMENT:9>日本語 <eor>
+
+
+=== split/{TODAY}-JS1QSL-1_lotw.adif
+ADIF Export split by split_adif_by_station_callsign.py v{VERSION} (STATION_CALLSIGN=JS1QSL/1)
+<PROGRAMID:30>split_adif_by_station_callsign
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<CALL:6>JA1QRC<QSO_DATE:8>20260801<TIME_ON:4>0050<BAND:3>40m<MODE:3>SSB<FREQ:2>14<STATION_CALLSIGN:8>JS1QSL/1<MY_POTA_REF:7>JP-1181<MY_STATE:2>16<MY_CNTY:7>16,1699 <eor>
+
+<CALL:6>JA1QRD<QSO_DATE:8>20260801<TIME_ON:4>0051<BAND:3>40m<MODE:3>SSB<STATION_CALLSIGN:8>JS1QSL/1<MY_SIG:4>POTA<MY_SIG_INFO:7>JP-9999 <eor>
+
+<CALL:6>JA1QRE<QSO_DATE:8>20260801<TIME_ON:4>0052<BAND:3>40m<STATION_CALLSIGN:8>JS1QSL/1 <eor>
+
+<CALL:6>JA1QRB<QSO_DATE:8>20260801<TIME_ON:4>0100<BAND:3>40m<MODE:12>DIGITALVOICE<SUBMODE:5>DSTAR<STATION_CALLSIGN:8>js1qsl/1<MY_SIG:4>POTA<MY_SIG_INFO:7>JP-1181 <eor>
+
+

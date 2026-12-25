@@ -1,0 +1,9 @@
+test
+<EOH>
+<call:6>JA1QRA <qso_date:8>20260802 <time_on:4>0100 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JS1QSL/1 <comment:9>栃木県 <eor>
+<call:6>JE2QRB <qso_date:8>20260801 <time_on:4>0900 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JS1QSL/2 <comment:9>栃木県 <eor>
+<call:6>JF3QRD <qso_date:8>20260801 <time_on:4>0800 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JS1QSL/1 <comment:9>栃木県 <eor>
+<call:6>JF3QRD <qso_date:8>20260801 <time_on:4>0800 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JS1QSL/1 <comment:9>栃木県 <eor>
+<call:6>JF3QRD <qso_date:8>20260801 <time_on:4>0800 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JS1QSL/2 <comment:9>栃木県 <eor>
+<call:6>JA0QRF <qso_date:8>20260801 <time_on:4>0700 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:6>JS1QSL <comment:9>栃木県 <eor>
+<call:6>JA7QRG <qso_date:8>20260801 <time_on:4>0600 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <comment:9>栃木県 <eor>

@@ -1,0 +1,59 @@
+$ polo-lotw-fill.py polo2.adi -p POTA-REF.csv -c JP-0209:2 -o choice.adi
+[exit 0]
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (2件)
+[info] -c/--choice指定: {'JP-0209': 2} は、1,JP-0209,JP-GM(群馬県),群馬県架空郡,JCG16099 を使用
+[warn] レコード4: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+[warn] レコード5: my_pota_refタグなし
+完了(v{VERSION}): 総レコード数 6 件 / MY_STATE付与 3 件 / MY_CNTY付与 3 件 / jccjcgaja付与 3 件 / my_pota_refタグなし 1 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 1 件 / 旧形式MY_CNTYの修正 1 件 / 警告 2 件
+[info] 出力ファイルに書き込み完了: choice.adi
+
+$ polo-lotw-fill.py polo2.adi -p POTA-REF.csv --overwrite -o overwrite.adi
+[exit 0]
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (2件)
+[warn] レコード2(POTA JP-0209): 候補を1行に絞れないため、先頭候補を使用 (栃木県架空市 JCC1599)。-c/--choiceで指定できます
+[warn] レコード3(POTA JP-0209): 候補を1行に絞れないため、先頭候補を使用 (栃木県架空市 JCC1599)。-c/--choiceで指定できます
+[warn] レコード4: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
+[warn] レコード5: my_pota_refタグなし
+完了(v{VERSION}): 総レコード数 6 件 / MY_STATE付与 4 件 / MY_CNTY付与 4 件 / jccjcgaja付与 4 件 / my_pota_refタグなし 1 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 旧形式MY_CNTYの修正 1 件 / 警告 4 件
+[info] 出力ファイルに書き込み完了: overwrite.adi
+
+$ polo-lotw-fill.py -p POTA-REF.csv -lc
+[exit 0]
+--- stdout
+JP-0209:
+  1 -> JP-0209,JP-TC(栃木県),栃木県架空市,JCC1599
+  2 -> JP-0209,JP-GM(群馬県),群馬県架空郡,JCG16099
+
+--- stderr
+[info] POTA-REF.csv読み込み中: POTA-REF.csv (2件)
+
+=== choice.adi
+ADIF Export from Ham2K Portable Logger
+POTA at JP-0209 県境公園 on 2026-08-02
+<ADIF_VER:5>3.1.4
+<PROGRAMID:4>POLO
+<EOH>
+
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM)  <my_state:2>16  <my_cnty:5>16099  <jccjcgaja:8>JCG16099 <eor>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209  <my_state:2>16  <my_cnty:5>16099  <jccjcgaja:8>JCG16099 <eor>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209  <my_state:2>16  <my_cnty:5>16099  <jccjcgaja:8>JCG16099 <eor>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999 <eor>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <eor>
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>99 <my_cnty:4>9999  <JCCJCGAJA:7>JCC9999 <eor>
+
+=== overwrite.adi
+ADIF Export from Ham2K Portable Logger
+POTA at JP-0209 県境公園 on 2026-08-02
+<ADIF_VER:5>3.1.4
+<PROGRAMID:4>POLO
+<EOH>
+
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM)  <my_state:2>16  <my_cnty:5>16099  <jccjcgaja:8>JCG16099 <eor>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209  <my_state:2>15  <my_cnty:4>1599  <jccjcgaja:7>JCC1599 <eor>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209  <my_state:2>15  <my_cnty:4>1599  <jccjcgaja:7>JCC1599 <eor>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999 <eor>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <eor>
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <my_state:2>10  <my_cnty:6>100199   <jccjcgaja:9>JCC100199  <eor>
+

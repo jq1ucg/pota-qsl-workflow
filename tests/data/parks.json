@@ -1,0 +1,17 @@
+{
+ "JP-0209": {
+  "locdesc": "JP-TC,JP-GM",
+  "lat": 36.7,
+  "lon": 139.5
+ },
+ "JP-1181": {
+  "locdesc": "JP-TK",
+  "lat": 35.7,
+  "lon": 139.7
+ },
+ "JP-2000": {
+  "locdesc": "JP-HK",
+  "lat": 43.0,
+  "lon": 141.3
+ }
+}
