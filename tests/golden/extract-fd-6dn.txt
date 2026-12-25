@@ -1,18 +1,18 @@
 $ extract_fd_6dn.py fd.adif
 [exit 0]
 --- stdout
-✓ filterd-FD.adif: 2 QSO (10,100123,JCC100123)
-✓ filterd-6DN.adif: 2 QSO (12,1224,JCC1224)
+✓ filterd-FD.adif: 2 QSO (10/100123,JCC100123)
+✓ filterd-6DN.adif: 2 QSO (12/1224,JCC1224)
 
 === filterd-6DN.adif
 Generated ADIF File
-<eoh>
+<EOH>
 <call:6>JA1QRB <qso_date:8>20260704 <time_on:4>0000 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>12 <my_cnty:4>1224 <jccjcgaja:7>JCC1224 <eor>
 <call:6>JA1QRC <qso_date:8>20260705 <time_on:4>0600 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>12 <my_cnty:4>1224 <jccjcgaja:7>JCC1224 <eor>
 
 === filterd-FD.adif
 Generated ADIF File
-<eoh>
+<EOH>
 <call:6>JA1QRF <qso_date:8>20260801 <time_on:6>000000 <band:3>20m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>10 <my_cnty:6>100123 <jccjcgaja:9>JCC100123 <eor>
 <CALL:6>JA1QRG <QSO_DATE:8>20260802 <TIME_ON:4>0600 <BAND:3>20M <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59  <station_callsign:8>JL1ICY/1 <my_state:2>10 <my_cnty:6>100123 <jccjcgaja:9>JCC100123 <eor>
 

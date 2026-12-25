@@ -42,7 +42,7 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
 
 使い方:
     python3 create-input-build_qsl_cards.py alladif.adif -o input_for_build_qsl_cards.adif
-    python3 build_qsl_cards.py input_for_build_qsl_cards.adif
+    python3 create-input-build_qsl_cards.py alladif.adif | python3 build_qsl_cards.py -
     python3 create-input-build_qsl_cards.py a.adif b.adif -o merged.adif --dedupe
 
 オプション:
@@ -61,10 +61,8 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
            途中で切れる、長すぎる宣言長で次のタグの"<"が値に入る、の2つ)。
            値の中の"<TAG:n>"という文字列を別のフィールドとして重複出力する
            不具合と、タグの無い文字列をレコードとして出力する不具合を修正。
-           使い方の例から、動作しない標準入力の指定を削除。
-    1.3.1  除去対象タグ(<APP_CQRLOG_PROFILE>等)の値に日本語などのマルチ
-           バイト文字があると、後続のフィールドまで消える不具合を修正
-           (値の長さを文字数ではなくバイト数で数える)。
+    1.3.1  日本語を含むAPP_CQRLOG_PROFILEを除去すると後ろのタグまで消える
+           不具合と、改行・行末空白を含む値で長さがずれる不具合を修正。
     1.3.0  レコード内タグの並べ替えに対応。QSO_DATE→TIME_ON→CALLの順で
            行を開始し、元々QSO_DATEより前にあったタグは行末(<eor>の
            直前)へ移動する。
@@ -96,18 +94,23 @@ NOISE_LINE_SUBSTRINGS = (
 )
 
 
+def value_end(text: str, start: int, byte_len: int) -> int:
+    """startから始まる値(長さはバイト数)の終わりの文字位置を返す"""
+    head = text[start:start + byte_len].encode("utf-8")[:byte_len]
+    return min(len(text), start + len(head.decode("utf-8", errors="replace")))
+
+
 def remove_field(text: str, tag: str) -> str:
-    """指定タグのフィールドを(値ごと)テキスト全体から除去する(全出現箇所)。
-    値はADIFの仕様通りバイト長で切り出す(日本語等マルチバイト対応)。"""
-    pattern = re.compile(rf"<{re.escape(tag)}:(\d+)(?::[^>]*)?>".encode("utf-8"), re.IGNORECASE)
-    data = text.encode("utf-8")
-    out = []
-    pos = 0
-    while m := pattern.search(data, pos):
-        out.append(data[pos:m.start()])
-        pos = m.end() + int(m.group(1))
-    out.append(data[pos:])
-    return b"".join(out).decode("utf-8", errors="replace")
+    """指定タグのフィールドを(値ごと)テキスト全体から除去する(全出現箇所)。"""
+    pattern = re.compile(rf"<{re.escape(tag)}:(\d+)(?::[^>]*)?>", re.IGNORECASE)
+    out, pos = [], 0
+    while True:
+        m = pattern.search(text, pos)
+        if not m:
+            break
+        out.append(text[pos:m.start()])
+        pos = value_end(text, m.end(), int(m.group(1)))
+    return "".join(out) + text[pos:]
 
 
 def strip_noise_lines(text: str) -> str:
@@ -129,13 +132,22 @@ def strip_embedded_headers(text: str) -> str:
     return out
 
 
+def trim_record(chunk: str) -> str:
+    """レコード前後の空白を除く。最後の値に含まれる空白・改行は、長さの表記と
+    ずれないよう残す。"""
+    rec = chunk.lstrip()
+    end = len(rec.rstrip())
+    for m in FIELD_RE.finditer(rec):
+        end = max(end, value_end(rec, m.end(), int(m.group(2))))
+    return rec[:end]
+
+
 def parse_records(text: str):
-    """<EOR>区切りのQSOレコード文字列のリストを返す(タグの無い要素は除外)"""
+    """<EOR>区切りのQSOレコード文字列のリストを返す(空要素は除外)"""
     records = []
     for chunk in EOR_RE.split(text):
-        chunk = chunk.strip()
-        if FIELD_RE.search(chunk):
-            records.append(chunk)
+        if FIELD_RE.search(chunk):  # タグの無い文字列はQSOではない
+            records.append(trim_record(chunk))
     return records
 
 
@@ -150,7 +162,7 @@ def field_value_end(record: str, m) -> int:
     actual = record[start:nxt.start() if nxt else len(record)].rstrip()
     if len(actual) == length != len(actual.encode("utf-8")):
         return start + length
-    end = start + len(record[start:].encode("utf-8")[:length].decode("utf-8", errors="ignore"))
+    end = value_end(record, start, length)
     if nxt and nxt.start() < end < nxt.end():
         return nxt.start()
     return end
@@ -273,7 +285,7 @@ def main():
         if not path.exists():
             print(f"[error] ファイルが見つかりません: {fname}", file=sys.stderr)
             sys.exit(1)
-        sources.append((fname, path.read_text(encoding='utf-8', errors='replace')))
+        sources.append((fname, path.read_bytes().decode('utf-8', errors='replace')))
 
     all_records = []
     seen = set()
@@ -299,9 +311,9 @@ def main():
             elif fields.get(sig_tag, "").strip().upper() == sig_value and fields.get(sig_info_tag, "").strip():
                 if has_pota:
                     overwritten += 1
-                    rec = remove_field(rec, pota_tag)
                 else:
                     added += 1
+                rec = remove_field(rec, pota_tag)
                 rec = rec + " " + build_field(pota_tag, fields[sig_info_tag].strip())
             elif not has_pota:
                 no_sig += 1
@@ -334,7 +346,7 @@ def main():
         print(f"  宣言長が値と合わないフィールドを補正: {fixed_lengths} 個", file=sys.stderr)
 
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
+        with open(args.output, "w", encoding="utf-8", newline="") as f:
             f.write(result)
         print(f"[info] 出力ファイルに書き込み完了: {args.output}", file=sys.stderr)
     else:

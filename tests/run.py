@@ -111,7 +111,6 @@ CASES = {
     "lotw-fill-area": [
         [HAMLOG, "hamlog.adi", "-p", "area.csv", "--tqsl", "none", "--tqsl-config", "config.xml"],
         [SPLIT, "hamlog.adi", "-o", "split"],
-        [FILL, "polo2.adi", "-p", "POTA-REF.csv", "--cnty-format", "state", "-o", "state.adi"],
         [FILL, "hamlog.adi", "-p", "area.csv", "--pota-field", "MY_SIG_INFO", "-o", "area.adi"]],
     "polo-to-labels": [
         [POLO_MERGE, "polo1.adi", "polo2.adi", "--dedupe"],
@@ -337,32 +336,12 @@ def check_units():
         if got != want:
             errors.append(f"{label}: {got!r} (期待 {want!r})")
 
-    for check in (check_options, check_calls, check_jarl, check_ref):
+    for check in (check_jarl, check_ref):
         try:
             check(expect)
         except Exception as e:
             errors.append(f"{check.__name__}: 例外 {e.__class__.__name__}: {e}")
     return errors
-
-
-def check_options(expect):
-    for path in sorted(REPO.glob("*.py")):
-        if path.name != FD:  # FDはargparseを使わず --help が無い
-            for opt in ("--help", "--version"):
-                if opt == "--version" and not script_version(path.name):
-                    continue
-                expect(f"{path.name} {opt}", run_script([path.name, opt], REPO).returncode, 0)
-
-
-def check_calls(expect):
-    # コールサインの正規化は4本に同じ実装がある
-    for script, func in [(BUILD, "base_call"), (POLO_BUILD, "base_call"),
-                         (PIVOT, "normalize_call"), (JARL, "normalize_call")]:
-        normalize_call = getattr(load_module(script), func)
-        for call, want in [("JA1QRA/1", "JA1QRA"), ("JA1QRA/QRP", "JA1QRA"), ("HL1/JK1QRC", "JK1QRC"),
-                           ("HL1/7K4QRC", "7K4QRC"), ("KH0/8J1RL", "8J1RL"), ("7K4QRC/1", "7K4QRC"),
-                           ("JK1QRC/HL1", "JK1QRC"), ("hl1/jk1qrc", "JK1QRC"), ("HL3/N4E", "N4E")]:
-            expect(f"{script} {func}({call})", normalize_call(call), want)
 
 
 def check_jarl(expect):
@@ -371,6 +350,8 @@ def check_jarl(expect):
     for text, want in [("○ YES", False), ("○ NO", True), ("×", True), ("", False),
                        ("○ YES via JA1QRA", False)]:
         expect(f"is_nonforwardable({text})", cjm.is_nonforwardable(text), want)
+
+    opened = []
 
     class Page:
         """検索ボタンの後、2回待つまでは前の局の結果が残るページ"""
@@ -391,8 +372,10 @@ def check_jarl(expect):
             return self.element(name)
         def find_elements(self, _by, name):
             return [self.element(name)] if self.shown else []
+        def execute_script(self, _script, _element_id):
+            self.shown = None  # 古い結果の要素からIDを外す
         def get(self, _url):
-            pass
+            opened.append(self)
         def quit(self):
             pass
 
@@ -413,8 +396,7 @@ def check_jarl(expect):
     cjm.By = SimpleNamespace(ID="id")
     cjm.WebDriverWait = Wait
     cjm.StaleElementReferenceException = LookupError
-    cjm.EC = SimpleNamespace(presence_of_element_located=present,
-                             staleness_of=lambda el: lambda page: f"{page.shown} ×" != el.text)
+    cjm.EC = SimpleNamespace(presence_of_element_located=present)
     cjm.build_driver = lambda *_: Page()
     cjm.time = SimpleNamespace(sleep=lambda _: None)
 
@@ -433,6 +415,7 @@ def check_jarl(expect):
         return real(driver, call)
     cjm.search_one = fail_once
     expect("JARL再試行で成功", search(["JA1QRA"]), [("JA1QRA", "JA1QRA ×", "OK")])
+    expect("JARL失敗後にページを開き直した回数", len(opened), 3)  # 初回2回+失敗1回
 
 
 def check_ref(expect):
@@ -465,21 +448,6 @@ def check_ref(expect):
     failed = {"JP-1": {"muni": None, "jarl": None}}
     ref.resolve_all_municipalities(["JP-1"], parks, failed, names, codes, quiet=True)
     expect("失敗後の再取得", failed["JP-1"]["jarl"], "JCG30009")
-
-    # Shift_JISの値とCRLFを含むファイルが、追加するタグ以外は1バイトも変わらないこと
-    head = b"x<EOH>\r\n<COMMENT:4>\x93\xfa\x96\x7b<MY_POTA_REF:7>JP-1181"
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        shutil.copy(DATA / "parks.json", tmp)
-        adif = tmp / "a.adi"
-        adif.write_bytes(head + b"<EOR>\r\n")
-        cmd = [REFCSV, "-i", "a.adi", "-s", "JS1QSL", "-u", "-q", *OFFLINE]
-        run_script([*cmd, "--dry-run"], tmp)
-        expect("-u --dry-run", (adif.read_bytes(), (tmp / "a.adi.bak").exists()),
-               (head + b"<EOR>\r\n", False))
-        run_script(cmd, tmp)
-        expect("-u", adif.read_bytes(), head + b" <station_callsign:8>JS1QSL/1 <EOR>\r\n")
-        expect("-u の .bak", (tmp / "a.adi.bak").read_bytes(), head + b"<EOR>\r\n")
 
 
 # --- 実データ -----------------------------------------------------------

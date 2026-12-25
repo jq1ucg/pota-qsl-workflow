@@ -290,7 +290,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 16
       <ul>
         <li>LoTW 上で D-STAR がどのモード区分(PHONE / DATA)に分類されるかは未確認です。</li>
         <li>動作確認は TQSL 2.8.6 で行いました。他のバージョンでは <code>-f</code> や <code>-a</code> の挙動が違う可能性があります。</li>
-        <li><code>polo-lotw-fill.py</code> は v1.3.0 から <code>MY_CNTY</code> を <code>0908</code> で出力します。v1.2.1 以前で作ったファイルは <code>09,0908</code>(カンマ付き)で、TQSL 2.8.6 ではエラーになります。作り直してください。</li>
+        <li><code>polo-lotw-fill.py</code> は 1.3.0 から <code>0908</code> の形式で出力します。1.2.0 以前の出力(<code>09,0908</code>)は TQSL 2.8.6 で拒否されますが、このスクリプトに通すと直ります。</li>
         <li>署名とアップロードの結果は TQSL 側のログが正です。エラー時は <code>*.tqsl.log</code> を確認してください。</li>
       </ul>
     </section>

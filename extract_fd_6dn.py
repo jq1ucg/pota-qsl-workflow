@@ -4,6 +4,7 @@
 FD/6DN ADIF QSO抽出・タグ付与スクリプト
 ADIF から FD期間と6DN期間のQSOレコードを抽出し、
 各々に異なるSTATION_CALLSIGN/MY_STATE/MY_CNTY/JCCJCGAJAタグを付与する
+(MY_CNTYに "10," などの県番号を付けるとTQSL 2.8.6に拒否される)
 """
 
 import re
@@ -18,11 +19,11 @@ SIX_END = "202607050600"    # 2026/07/05 06:00
 def extract_datetime(line):
     """QSOレコードから日時を抽出"""
     # 日付抽出
-    date_match = re.search(r'<qso_date:\d+(?::\w+)?>(\d{8})', line, re.IGNORECASE)
+    date_match = re.search(r'<qso_date:\d+(?::[a-z])?>(\d{8})', line, re.IGNORECASE)
     date = date_match.group(1) if date_match else ""
     
     # 時刻抽出
-    time_match = re.search(r'<time_on:\d+(?::\w+)?>(\d{4})', line, re.IGNORECASE)
+    time_match = re.search(r'<time_on:\d+(?::[a-z])?>(\d{4})', line, re.IGNORECASE)
     time = time_match.group(1)[:4] if time_match else "0000"
     
     return date + time
@@ -96,20 +97,20 @@ def main():
     # FD側ファイル出力
     fd_out = "filterd-FD.adif"
     with open(fd_out, "w", encoding="utf-8") as f:
-        f.write("Generated ADIF File\n<eoh>\n")
+        f.write("Generated ADIF File\n<EOH>\n")
         for line in fd_lines:
             f.write(add_fd_tags(line))
     
     # 6DN側ファイル出力
     six_out = "filterd-6DN.adif"
     with open(six_out, "w", encoding="utf-8") as f:
-        f.write("Generated ADIF File\n<eoh>\n")
+        f.write("Generated ADIF File\n<EOH>\n")
         for line in six_lines:
             f.write(add_six_tags(line))
     
     # 結果表示
-    print(f"✓ {fd_out}: {len(fd_lines)} QSO (10,100123,JCC100123)")
-    print(f"✓ {six_out}: {len(six_lines)} QSO (12,1224,JCC1224)")
+    print(f"✓ {fd_out}: {len(fd_lines)} QSO (10/100123,JCC100123)")
+    print(f"✓ {six_out}: {len(six_lines)} QSO (12/1224,JCC1224)")
 
 if __name__ == "__main__":
     main()

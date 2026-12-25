@@ -27,11 +27,13 @@ JA7QRG          1件
 JE2QRB          1件
 JF3QRD          3件
 ------------------------------------------------------------
-[warn] output/detail/ に今回の入力に無い局のCSVが1件残っています(前回の出力の可能性。このまま印刷データにすると混ざります): JK1QRC.csv
-------------------------------------------------------------
 サマリCSV作成: output/qsl_cards.csv
 明細CSV作成: output/detail/ (5ファイル)
 サマリ出力: output/CSV-Summary-{NOW}.txt
+
+--- stderr
+[warn] output/detail に今回の入力に無い局のCSVが1件残っています: JK1QRC.csv
+       このままpivot_qso_for_glabels.pyに渡すとラベルに混ざります。--clean で削除するか、別の -o を指定してください
 
 $ polo_build_qsl_cards.py polo2.adi --csv
 [exit 0]
@@ -46,11 +48,13 @@ JE2QRB          2件  #POTA番号なし：20260802/20260802
 JF3QRD          2件  #POTA番号なし：20260802
 W1QRE           1件  #POTA番号なし：20260802
 ------------------------------------------------------------
-[warn] output/detail/ に今回の入力に無い局のCSVが3件残っています(前回の出力の可能性。このまま印刷データにすると混ざります): JA0QRF.csv, JA7QRG.csv, JK1QRC.csv
-------------------------------------------------------------
 サマリCSV作成: output/qsl_cards.csv
 明細CSV作成: output/detail/ (4ファイル)
 サマリ出力: output/CSV-Summary-{NOW}.txt
+
+--- stderr
+[warn] output/detail に今回の入力に無い局のCSVが3件残っています: JA0QRF.csv, JA7QRG.csv, JK1QRC.csv
+       このままpivot_qso_for_glabels.pyに渡すとラベルに混ざります。--clean で削除するか、別の -o を指定してください
 
 === output/CSV-Summary-{NOW}.txt
 バージョン: {VERSION}
@@ -62,8 +66,6 @@ JA1QRA          1件
 JE2QRB          2件  #POTA番号なし：20260802/20260802
 JF3QRD          2件  #POTA番号なし：20260802
 W1QRE           1件  #POTA番号なし：20260802
-------------------------------------------------------------
-[warn] output/detail/ に今回の入力に無い局のCSVが3件残っています(前回の出力の可能性。このまま印刷データにすると混ざります): JA0QRF.csv, JA7QRG.csv, JK1QRC.csv
 ------------------------------------------------------------
 サマリCSV作成: output/qsl_cards.csv
 明細CSV作成: output/detail/ (4ファイル)

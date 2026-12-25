@@ -2,8 +2,6 @@
 """
 polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFにマージする
 
-Version: 1.1.1
-
 使い方:
     python3 polo-merge-adif.py file1.adi file2.adi ... -o merged.adi
     python3 polo-merge-adif.py *.adi -o merged.adi --dedupe
@@ -23,12 +21,13 @@ Version: 1.1.1
     --version      バージョン番号を表示して終了
 
 変更履歴:
-    1.1.1  COMMENTS等の宣言長が文字数で数えられた日本語のADIFで、-a/-cを使うと
-           UnicodeDecodeErrorで落ちる、または値が壊れる不具合を修正。
-           出力ファイルが入力にも含まれる場合(*.adi -o merged.adi の2回目など)に、
-           QSOが二重になる恐れを警告する。入力が1つも見つからない場合は、
-           出力ファイルを空で上書きせずエラー終了する。
-           末尾などにあるタグの無い文字列を、QSOとして出力しない。
+    1.1.2  COMMENTS等の長さが文字数で数えられた日本語のADIFで、-a/-cの内容が
+           値の途中に入る不具合を修正。出力ファイルが入力にも含まれる場合
+           (*.adi -o merged.adi の2回目など)に、QSOが二重になる恐れを警告する。
+           入力が1つも見つからない場合は、出力ファイルを空で上書きせずエラー終了
+           する。末尾などにあるタグの無い文字列を、QSOとして出力しない。
+    1.1.1  改行・行末空白を含む値で長さがずれる不具合と、長さが文字の途中を指す
+           値で異常終了する不具合を修正。
 """
 
 import argparse
@@ -36,7 +35,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -52,15 +51,30 @@ def extract_pota_info(text: str):
     return m.group(1).strip() if m else ""
 
 
+def value_end(text: str, start: int, byte_len: int) -> int:
+    """startから始まる値(長さはバイト数)の終わりの文字位置を返す"""
+    head = text[start:start + byte_len].encode("utf-8")[:byte_len]
+    return min(len(text), start + len(head.decode("utf-8", errors="replace")))
+
+
+def trim_record(chunk: str) -> str:
+    """レコード前後の空白を除く。最後の値に含まれる空白・改行は、長さの表記と
+    ずれないよう残す。"""
+    rec = chunk.lstrip()
+    end = len(rec.rstrip())
+    for m in FIELD_RE.finditer(rec):
+        end = max(end, value_end(rec, m.end(), int(m.group(2))))
+    return rec[:end]
+
+
 def parse_records(text: str):
     """ヘッダ部を除いたQSOレコード文字列のリストを返す"""
     m = EOH_RE.search(text)
     body = text[m.end():] if m else text
     records = []
     for chunk in EOR_RE.split(body):
-        chunk = chunk.strip()
         if FIELD_RE.search(chunk):  # タグの無い文字列はQSOではない
-            records.append(chunk)
+            records.append(trim_record(chunk))
     return records
 
 
@@ -75,7 +89,7 @@ def field_value_end(record: str, m) -> int:
     actual = record[start:nxt.start() if nxt else len(record)].rstrip()
     if len(actual) == length != len(actual.encode("utf-8")):
         return start + length
-    end = start + len(record[start:].encode("utf-8")[:length].decode("utf-8", errors="ignore"))
+    end = value_end(record, start, length)
     if nxt and nxt.start() < end < nxt.end():
         return nxt.start()
     return end
@@ -151,7 +165,7 @@ def main():
         if not path.exists():
             skipped_files.append(fname)
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_bytes().decode('utf-8', errors='replace')
 
         comment_parts = []
         if args.a:
@@ -195,7 +209,7 @@ def main():
         "<EOH>\n\n"
     )
 
-    with open(args.output, "w", encoding="utf-8") as f:
+    with open(args.output, "w", encoding="utf-8", newline="") as f:
         f.write(header)
         for rec in all_records:
             f.write(rec + "\n<EOR>\n\n")
