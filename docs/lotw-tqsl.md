@@ -51,3 +51,12 @@ times are UTC; records are not sorted.
 - JP-0209 has one row each for Aichi, Gifu and Mie, all in area 2, so `/2` cannot
   pick one: use the COMMENT marker or `-c JP-0209:n`.
 - Drop trailing letters of JCG codes (`09015C` → `JCG09015`), per the user.
+
+## Waiting for the user (as of 2026-12-25; delete each line when done)
+- If output of the old `extract_fd_6dn.py` (`MY_CNTY` `10,100123`) went to LoTW:
+  rebuild it from the original log and check the LoTW entries.
+- Re-run JARL lookups made with `check_jarl_membership.py` 1.2.1 or older; this
+  is also the first test of the new version on the real site.
+- `POTA-REF.csv` JP-0209: the GF and ME rows with `愛知県一宮市,JCC2004` look
+  wrong. Ask before deleting them.
+- Copy the current scripts to `~/pota-parks/bin/` on the Orange Pi.
