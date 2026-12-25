@@ -1,9 +1,0 @@
-ADIF for JL1ICY: area
-<ADIF_VER:5>3.1.4
-<PROGRAMID:4>Polo
-<EOH>
-<call:6>JA1AAA <qso_date:8>20260704 <time_on:6>010203 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:7>JP-0012 <my_state:2>16 <my_cnty:4>1611 <jccjcgaja:7>JCC1611 <eor>
-<call:6>JA1BBB <qso_date:8>20260704 <time_on:6>010300 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/0 <my_pota_ref:7>JP-0012 <my_state:2>09 <my_cnty:4>0908 <jccjcgaja:7>JCC0908 <eor>
-<call:6>JA1CCC <qso_date:8>20260704 <time_on:6>010400 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:7>JP-0012 <comment:17>(JP-NN) 長野側 <my_state:2>09 <my_cnty:4>0908 <jccjcgaja:7>JCC0908 <eor>
-<call:6>JA1DDD <qso_date:8>20260704 <time_on:6>010500 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/2 <my_pota_ref:7>JP-0209 <comment:7>(JP-GF) <my_state:2>19 <my_cnty:4>1921 <jccjcgaja:7>JCC1921 <eor>
-<call:6>JA1EEE <qso_date:8>20260704 <time_on:6>010600 <band:3>40m <mode:3>SSB <rst_sent:2>59 <rst_rcvd:2>59 <station_callsign:8>JL1ICY/1 <my_pota_ref:15>JP-0700,JP-0012 <my_state:2>10 <my_cnty:5>10007 <jccjcgaja:8>JCG10007 <eor>

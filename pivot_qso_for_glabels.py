@@ -33,12 +33,11 @@ glabelsの差し込み印刷(Merge)で1ラベルに複数QSOを印刷するた�
 1つにまとめられる。
 
 CHANGELOG:
-    1.23 (2026-12-24) HL1/7K4XYZ のように数字で始まるコールサインや VP2M/JA1ABC を、
-         プレフィックス側(HL1, VP2M)の局として扱う不具合を修正。小文字の
-         コールサインが別の局になる不具合を修正。空のCSVで異常終了する、
-         --per-label に0以下を指定すると何も出力せず正常終了する、BOM付き除外リストの
-         1行目が効かない不具合を修正。-c の出力先に、今回の対象外のファイルが残って
-         いれば警告する。
+    1.24 (2026-12-25) --per-label に0以下を指定した時、異常終了したり、何も出力せず正常終了
+         したりする不具合を修正。-c の出力先に、今回の入力に無い局のファイルが残って
+         いれば警告する(前回の局まで印刷されるため)。
+    1.23 (2026-12-24) KH0/7K1AAAやVK9X/JA1AAAの局の判定と、小文字のコールサインが別の局に
+         なる不具合を修正。BOM付きの除外リストで先頭の局が除外されない不具合を修正。
     1.22 (2026-08-17) -cn/--column-names オプションを追加。出力(横持ち)のカラム名・
          順序をカンマ区切り文字列で指定できるようにした(番号はプログラム側で自動付与)。
          指定時、入力CSVの必須列チェックも-cnで指定した列名に従う(未指定時は従来通り
@@ -68,7 +67,7 @@ CHANGELOG:
          - -o/--output にディレクトリを指定した場合のエラーチェック
 """
 
-__version__ = "1.23"
+__version__ = "1.24"
 
 import argparse
 import csv
@@ -98,11 +97,10 @@ def parse_column_names(spec: str) -> list[str]:
         sys.exit(f"エラー: -cn/--column-namesに重複した列名があります: {dupes}")
     return names
 
-# 「本来のコールサインらしい形式」判定用: プレフィックス(英字1〜2、または7K・A6等の数字入り2文字) + 数字1桁 + 英字1〜4文字
-# (国別プレフィックス"HL1"のような「英字+数字」のみ・末尾に英字が無い短い符号とは
-#  区別できるよう、末尾の英字を1文字以上に限定している。米国式の1文字接尾語
-#  コールサイン(例: NZ4E, K1A)にも対応するため下限は1文字とする)
-GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}$")
+# 「本来のコールサインらしい形式」判定用: プレフィックス + 数字1桁 + サフィックス(末尾は英字)。
+# 7K1AAA・8J1TEST・3D2AB・E51ABのように数字を含むプレフィックスや、8N100Aのように数字を
+# 含むサフィックスにも対応する。"HL1"のような国別プレフィックスだけの符号とは一致しない。
+GENERIC_CALL_RE = re.compile(r"^(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z0-9]{0,6}[A-Z]$")
 
 
 def format_date(value: str) -> str:
@@ -166,7 +164,7 @@ def normalize_call(call: str) -> str:
       2. 海外プレフィックス付き型: HL1/JK1MGC, VK9/JA1ABC など
          → '/'の後ろ(本来のコールサイン)を採用
 
-    判定は「本来のコールサインらしい形式(プレフィックス+数字+英字2〜4文字)」に
+    判定は「本来のコールサインらしい形式(プレフィックス+数字+サフィックス)」に
     どちらが一致するかで行う。'/'を含まない場合はそのまま返す。
     表示用の元の値(row中のCALL列そのもの)は変更しない。
     """
@@ -179,9 +177,8 @@ def normalize_call(call: str) -> str:
     p0_is_call = bool(GENERIC_CALL_RE.match(p0))
     p1_is_call = bool(GENERIC_CALL_RE.match(p1))
 
-    # 両方とも一致する場合(例: VP2M/JA1ABC)は、長い方を本来のコールサインとみなす
     if p1_is_call and (not p0_is_call or len(p1) > len(p0)):
-        # 例: HL1/JK1MGC → JK1MGC (プレフィックス側は本来のコールサイン形式でない)
+        # 例: HL1/JK1MGC、VK9X/JK1MGC → JK1MGC (両方が形式に合う場合は長い方)
         return p1
     # 例: JG2HPG/2, JG2HPG/QRP, JK1MGC/HL1 → 先頭側を採用(従来通り)
     return p0
@@ -268,16 +265,6 @@ def build_wide_row(chunk: list[dict], per_label: int, fields: list[str]) -> dict
             for f in fields:
                 row[f"{f}{i}"] = ""
     return row
-
-
-def warn_leftovers(folder, pattern, expected):
-    """前回の実行で作られ、今回は対象外の局のファイルが残っていれば知らせる文を返す(削除はしない)。
-    そのままディレクトリ指定で次の工程に渡すと、古いQSOまで印刷されるため。"""
-    old = sorted(p.name for p in Path(folder).glob(pattern) if p.name not in expected)
-    if not old:
-        return ""
-    return (f"[warn] {folder} に今回の対象外のファイルが{len(old)}件残っています。不要なら削除してください: "
-            + ", ".join(old[:10]) + (" ..." if len(old) > 10 else ""))
 
 
 def sanitize_filename(call: str) -> str:
@@ -391,9 +378,13 @@ def main():
         print(f"作成したファイル ({len(results)}件):", file=sys.stdout)
         for call, path, n_labels, n_qsos in results:
             print(f"  {path.name}\t({n_labels}ラベル)({n_qsos}QSO)", file=sys.stdout)
-        leftovers = warn_leftovers(args.per_call, f"*.{args.per_label}.csv", {p.name for _, p, _, _ in results})
+        current = {path.name for _, path, _, _ in results}
+        leftovers = sorted(p.name for p in args.per_call.glob(f"*.{args.per_label}.csv")
+                           if p.name not in current)
         if leftovers:
-            print(leftovers, file=sys.stderr)
+            print(f"[warn] {args.per_call} に今回の入力に無い局のファイルが{len(leftovers)}件残っています"
+                  f"(不要なら削除してください): {', '.join(leftovers[:10])}"
+                  f"{' ...' if len(leftovers) > 10 else ''}", file=sys.stderr)
         return
 
     header = build_wide_header(args.per_label, fields)

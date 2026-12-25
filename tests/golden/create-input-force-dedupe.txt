@@ -1,0 +1,26 @@
+$ create-input-build_qsl_cards.py pota_app.adif --force --dedupe -o out.adif
+[exit 0]
+--- stderr
+  読込: pota_app.adif (6件 / 採用5件)
+完了(v{VERSION}): 総レコード数 6 件 / 出力 5 件 (重複除去 1 件)
+  my_pota_ref: 追加 4 件 / 上書き 1 件 / 既存のためスキップ 0 件 / my_sig=POTAでないため付与せず 1 件
+[info] 出力ファイルに書き込み完了: out.adif
+
+=== out.adif
+ADIF Export converted by create-input-build_qsl_cards.py v{VERSION}
+<PROGRAMID:28>create-input-build_qsl_cards
+<PROGRAMVERSION:5>{VERSION}
+<ADIF_VER:5>3.1.4
+<EOH>
+
+<QSO_DATE:8>20260801 <TIME_ON:4>0100 <CALL:6>JA1QRA <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_SIG:4>POTA <MY_SIG_INFO:7>JP-1181 <STATION_CALLSIGN:8>JS1QSL/1 <my_pota_ref:7>JP-1181 <eor>
+
+<QSO_DATE:8>20260801 <TIME_ON:4>0105 <CALL:8>JE2QRB/2 <BAND:3>40m <MODE:2>CW <RST_SENT:3>599 <RST_RCVD:3>599 <COMMENT:11>P2P JP-9999 <my_pota_ref:7>JP-1181 <MY_SIG:4>POTA <MY_SIG_INFO:7>JP-1181 <SIG:4>POTA <SIG_INFO:7>JP-9999 <eor>
+
+<QSO_DATE:8>20260802 <TIME_ON:4>2359 <CALL:10>HL1/JK1QRC <BAND:3>15m <MODE:3>FT8 <RST_SENT:3>-05 <RST_RCVD:3>-10 <NAME:13>山田 太郎 <QTH:18>栃木県日光市 <COMMENT:36>日本語コメント JP-0209 運用 <my_pota_ref:7>JP-0209 <MY_SIG:4>pota <MY_SIG_INFO:7>JP-0209 <eor>
+
+<QSO_DATE:8>20260802 <TIME_ON:4>0010 <CALL:8>JA1QRA/1 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_SIG:4>SOTA <MY_SIG_INFO:9>JA/TG-001 <eor>
+
+<QSO_DATE:8>20260802 <TIME_ON:4>0011 <CALL:5>W1QRE <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_SIG:4>POTA <MY_SIG_INFO:7>JP-0209 <my_pota_ref:7>JP-0209 <eor>
+
+

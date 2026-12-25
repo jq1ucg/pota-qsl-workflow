@@ -4,6 +4,7 @@
 FD/6DN ADIF QSO抽出・タグ付与スクリプト
 ADIF から FD期間と6DN期間のQSOレコードを抽出し、
 各々に異なるSTATION_CALLSIGN/MY_STATE/MY_CNTY/JCCJCGAJAタグを付与する
+(MY_CNTYに "10," などの県番号を付けるとTQSL 2.8.6に拒否される)
 """
 
 import re
@@ -18,11 +19,11 @@ SIX_END = "202607050600"    # 2026/07/05 06:00
 def extract_datetime(line):
     """QSOレコードから日時を抽出"""
     # 日付抽出
-    date_match = re.search(r'<qso_date:\d+(?::\w+)?>(\d{8})', line, re.I)
+    date_match = re.search(r'<qso_date:\d+(?::[a-z])?>(\d{8})', line, re.IGNORECASE)
     date = date_match.group(1) if date_match else ""
     
     # 時刻抽出
-    time_match = re.search(r'<time_on:\d+(?::\w+)?>(\d{4})', line, re.I)
+    time_match = re.search(r'<time_on:\d+(?::[a-z])?>(\d{4})', line, re.IGNORECASE)
     time = time_match.group(1)[:4] if time_match else "0000"
     
     return date + time
@@ -33,14 +34,13 @@ def add_tags(line, tags):
     if not line.lower().endswith('<eor>'):
         return line + '\n'
 
-    data = line[:-5].encode('utf-8')  # <eor> を削除
+    data = line[:-5].encode('utf-8')  # <eor> を削除。ADIFの長さはバイト数で数える
     for name in tags:
-        # ADIFの長さはバイト数なので、バイト列で切り出す
-        pattern = re.compile(rf'<{name}:(\d+)(?::[^>]*)?>'.encode(), re.I)
+        pattern = re.compile(rf'<{name}:(\d+)(?::[^>]*)?>'.encode(), re.IGNORECASE)
         while m := pattern.search(data):
             data = data[:m.start()] + data[m.end() + int(m.group(1)):]
-    fields = [f'<{name}:{len(value)}>{value}' for name, value in tags.items()]
-    return data.decode('utf-8') + ' ' + ' '.join(fields) + ' <eor>\n'
+    fields = ' '.join(f'<{name}:{len(value)}>{value}' for name, value in tags.items())
+    return data.decode('utf-8', errors='replace') + ' ' + fields + ' <eor>\n'
 
 def add_fd_tags(line):
     """FD側タグを付与"""

@@ -26,9 +26,9 @@ STATION_CALLSIGNタグが無い(または空の)レコードは警告を表示�
     --version             バージョン番号を表示して終了
 
 変更履歴:
-    1.0.1  STATION_CALLSIGNの大文字・小文字の違いで別ファイルに分かれる不具合を
-           修正(macOS等では片方が上書きされ、QSOが失われる)。改行(CRLF)を含む値の
-           長さが狂う不具合を修正。
+    1.0.1  STATION_CALLSIGNの大文字小文字の違いを同じ局として扱う(Mac/Windowsで
+           片方のファイルが上書きされて消えるため)。改行や行末空白を含む値で
+           長さがずれる不具合を修正。
     1.0.0  初版。STATION_CALLSIGNタグの値ごとにADIFを分割し、
            YYYYMMDD-STATION_CALLSIGN_lotw.adif として出力。
 """
@@ -46,12 +46,6 @@ EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
 
 
-def read_text(path) -> str:
-    """ADIFを読む。改行を変換すると値の長さが狂うため、CRLFもそのまま残す"""
-    with open(path, encoding='utf-8', errors='replace', newline='') as f:
-        return f.read()
-
-
 def strip_header(text: str) -> str:
     """<EOH>が存在すればそれより前(ヘッダ部)を除去してレコード部のみ返す。
     <EOH>が無い場合はテキスト全体をそのまま返す。"""
@@ -59,13 +53,28 @@ def strip_header(text: str) -> str:
     return text[m.end():] if m else text
 
 
+def value_end(text: str, start: int, byte_len: int) -> int:
+    """startから始まる値(長さはバイト数)の終わりの文字位置を返す"""
+    head = text[start:start + byte_len].encode("utf-8")[:byte_len]
+    return min(len(text), start + len(head.decode("utf-8", errors="replace")))
+
+
+def trim_record(chunk: str) -> str:
+    """レコード前後の空白を除く。最後の値に含まれる空白・改行は、長さの表記と
+    ずれないよう残す。"""
+    rec = chunk.lstrip()
+    end = len(rec.rstrip())
+    for m in FIELD_RE.finditer(rec):
+        end = max(end, value_end(rec, m.end(), int(m.group(2))))
+    return rec[:end]
+
+
 def parse_records(text: str):
     """<EOR>区切りのQSOレコード文字列のリストを返す(空要素は除外)"""
     records = []
     for chunk in EOR_RE.split(text):
-        chunk = chunk.strip()
-        if chunk:
-            records.append(chunk)
+        if chunk.strip():
+            records.append(trim_record(chunk))
     return records
 
 
@@ -128,7 +137,7 @@ def main():
         if not path.exists():
             print(f"[error] ファイルが見つかりません: {fname}", file=sys.stderr)
             sys.exit(1)
-        sources.append((fname, read_text(path)))
+        sources.append((fname, path.read_bytes().decode('utf-8', errors='replace')))
 
     by_station = {}
     total_records = 0
@@ -181,7 +190,7 @@ def main():
         for _, _, rec in records:
             content += rec + " <eor>\n\n"
 
-        out_path.write_text(content, encoding="utf-8")
+        out_path.write_bytes(content.encode("utf-8"))
         written.append((station, filename, len(records)))
 
     print(f"完了(v{VERSION}): 総レコード数 {total_records} 件 / "

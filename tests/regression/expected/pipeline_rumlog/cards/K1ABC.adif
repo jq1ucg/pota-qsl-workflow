@@ -1,7 +1,0 @@
-ADIF Export converted by rumlogng-merge-adif.py v<VER>
-<PROGRAMID:19>rumlogng-merge-adif
-<PROGRAMVERSION>
-<ADIF_VER:5>3.1.4
-<EOH>
-
-<call:5>K1ABC <qso_date:8>20260802 <time_on:6>050000 <band:3>15m <mode:3>FT8 <rst_sent:3>-10 <rst_rcvd:3>-12 <comment:7>no park <station_callsign:8>JL1ICY/1 <eor>

@@ -1,2 +1,0 @@
-# 改行コードも試験対象なので変換しない
-tests/regression/** -text

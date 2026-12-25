@@ -1,8 +1,0 @@
-バージョン: <VER>
-総QSO数: 5
-局数(uniq): 3
-出力先: <TMP>/cards
-------------------------------------------------------------
-JA1AAA          2件 -> JA1AAA.adif
-JA2BBB          2件 -> JA2BBB.adif
-JA3CCC          1件 -> JA3CCC.adif

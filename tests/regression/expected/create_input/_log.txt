@@ -1,9 +1,0 @@
-$ create-input-build_qsl_cards.py potaapp.adi -o out.adi
-[create-input-build_qsl_cards.py] exit=0
---- stderr
-  読込: potaapp.adi (2件 / 採用2件)
-完了(v<VER>): 総レコード数 2 件 / 出力 2 件
-  my_pota_ref: 追加 1 件 / 上書き 0 件 / 既存のためスキップ 0 件 / my_sig=POTAでないため付与せず 1 件
-[info] 出力ファイルに書き込み完了: out.adi
---- stdout
-

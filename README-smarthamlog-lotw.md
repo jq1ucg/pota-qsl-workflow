@@ -1,7 +1,7 @@
 # smarthamlog_lotw_upload.py 利用ガイド
 
 Smart HAMLOG が出力した ADIF を LoTW 用に整形し、TQSL の CLI で署名・アップロードする
-スクリプトです(v1.7.0 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
+スクリプトです(v1.7.1 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
 LoTW へ送る用途を想定しています。
 
 ## 1. 必要なもの
@@ -91,8 +91,6 @@ python3 smarthamlog_lotw_upload.py -p POTA-REF.csv ./adif-in/*.adi -o output --u
 | `--start-date` / `--end-date` | 日付で絞る(YYYYMMDD。TQSL にも渡す) | なし |
 | `--overwrite` | 既存の `MY_STATE`/`MY_CNTY` なども上書き | 無効 |
 | `--tqsl-extra "ARGS"` | TQSL に追加で渡す引数 | なし |
-| `--pota-field NAME` | 公園REFの出力タグ名 | `my_pota_ref` |
-| `--jarl-field NAME` | JCC/JCG/AJA の出力タグ名 | `jccjcgaja` |
 | `--timeout SEC` | TQSL 1回あたりのタイムアウト | 300 |
 | `--version` | バージョン表示 | |
 
@@ -163,6 +161,6 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 
 - LoTW 上で D-STAR がどのモード区分(PHONE/DATA)に分類されるかは未確認です。
 - 動作確認は TQSL 2.8.6(Linux)で行いました。他のバージョンでは `-f` や `-a` の挙動が違う可能性があります。
-- `polo-lotw-fill.py` は 1.3.0 から `MY_CNTY` を `0908` の形式で出力します。1.2.0 以前の出力(`09,0908`)は TQSL 2.8.6 で
-  エラーになるため、`--overwrite` を付けて再処理してください。
+- `polo-lotw-fill.py` は 1.3.0 から `0908` の形式で出力します。1.2.0 以前の出力(`09,0908`)は TQSL 2.8.6 で
+  拒否されますが、このスクリプトに通すと直ります。
 - 署名とアップロードの結果はTQSL側のログが正です。エラー時は `*.tqsl.log` を確認してください。
