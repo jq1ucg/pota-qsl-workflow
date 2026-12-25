@@ -12,8 +12,8 @@ $ polo-lotw-fill.py polo2.adi -p POTA-REF.csv --overwrite -o overwrite.adi
 [exit 0]
 --- stderr
 [info] POTA-REF.csv読み込み中: POTA-REF.csv (2件)
-[warn] レコード2(POTA JP-0209): 複数県にまたがる公園でCOMMENTに県マーカーが無く、-c/--choiceの指定も無いため、先頭候補を使用
-[warn] レコード3(POTA JP-0209): 複数県にまたがる公園でCOMMENTに県マーカーが無く、-c/--choiceの指定も無いため、先頭候補を使用
+[warn] レコード2(POTA JP-0209): 候補を1行に絞れないため、先頭候補を使用 (栃木県架空市 JCC1599)。-c/--choiceで指定できます
+[warn] レコード3(POTA JP-0209): 候補を1行に絞れないため、先頭候補を使用 (栃木県架空市 JCC1599)。-c/--choiceで指定できます
 [warn] レコード4: 公園REF JP-9999 がPOTA-REF.csvに見つかりません
 [warn] レコード5: my_pota_refタグなし
 完了(v{VERSION}): 総レコード数 6 件 / MY_STATE付与 4 件 / MY_CNTY付与 4 件 / jccjcgaja付与 4 件 / my_pota_refタグなし 1 件 / 公園REF未突合 1 件 / JCC/JCG/AJA情報なしのため未付与 0 件 / 既存のため未上書き 0 件 / 旧形式MY_CNTYの修正 1 件 / 警告 4 件

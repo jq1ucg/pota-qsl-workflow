@@ -66,6 +66,8 @@ build_qsl_cards.py との違い:
   QSO_COMMENT,JCCJCGAJA (pivot_qso_for_glabels.pyのデフォルト列順と同一)。
 
 CHANGELOG:
+    1.3.4 (2026-12-25) -s指定時、my_pota_refが複数公園("JP-0001,JP-0002")でも先頭の
+         公園でエリア番号を補完する。
     1.3.3 (2026-12-24) 公園一覧の取得中に通信が切れると異常終了する不具合を修正。
     1.3.2 (2026-12-24) detail/に前回の局のCSVが残っている場合に警告する(ラベルに混ざる
          ため)。--clean で削除できる。KH0/7K1AAAやVK9X/JA1AAAの局の判定を修正。
@@ -99,7 +101,7 @@ CHANGELOG:
          にのみ対応。それ以外のロジックは変更なし。
 """
 
-__version__ = "1.3.3"
+__version__ = "1.3.4"
 
 import argparse
 import csv
@@ -242,6 +244,7 @@ def resolve_station_callsign(fields, station_callsign_base, park_info, code_to_a
         warnings.append(f"{label}: station_callsignタグもmy_pota_refタグも無いため補完できません")
         return ""
 
+    ref = ref.split(",")[0].split("@")[0].strip()
     info = (park_info or {}).get(ref)
     if info is None:
         warnings.append(f"{label}: 公園REF {ref} がpota.app APIに見つからないためSTATION_CALLSIGNを補完できません")

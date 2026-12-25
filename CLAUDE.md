@@ -37,6 +37,7 @@ Skills are listed by name only to save tokens (`skillOverrides` in
 - It also runs `tests/run.py`, which compares whole outputs with `tests/golden`.
   Intended output change: `python3 tests/run.py --update`, then review
   `git diff tests/golden`. With a real log: `--real FILE --base main`.
+- Unit tests: `tests/test_*.py`; the newer ones share `tests/helpers.py`.
 - Made-up callsigns and parks only. A change that needs TQSL, Chrome or the
   network is not covered: say so.
 

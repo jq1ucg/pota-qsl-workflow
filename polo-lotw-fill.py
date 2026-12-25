@@ -47,6 +47,11 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.6.0  MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
+         もう片方を付与せず警告する(食い違う組はTQSLが拒否する)。
+         県マーカーに一致する行が複数ある場合、無警告で先頭行を使わず、
+         -c/--choice、自局の /n の順に絞り込む。
+         (1.4.0/1.5.0は統合前の別ブランチの版。その修正もすべて含む)
   1.3.3  県名と市区町村の県が食い違う行を -c で選んだ場合と、残した既存の
          MY_STATEが付与するMY_CNTYと違う県の場合に警告する。-lcの一覧にも
          食い違いを表示する。
@@ -74,7 +79,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.3.3"
+VERSION = "1.6.0"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -183,44 +188,59 @@ def state_mismatch(state, cnty):
     return bool(state and cnty) and not cnty.startswith(state)
 
 
+def pair_conflict(state, cnty, my_state):
+    """MY_STATE/MY_CNTYの片方だけが既存で、県番号がmy_stateと違えばTrue"""
+    if bool(state) == bool(cnty):
+        return False
+    return (state or cnty[:2]) != my_state
+
+
 def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, station=""):
     """優先順位: 1) COMMENT中の"(JP-XX)"表記  2) -c/--choice
     3) 自局コールサインの /n と同じJARLエリア番号の行  4) 先頭候補行(警告)"""
     if len(candidates) == 1:
         return candidates[0]
 
+    pool = candidates
     m = PREF_MARKER_RE.search(comment)
     if m:
         marker = m.group(1).upper()
         matched = [c for c in candidates if c["pref_col"].upper().startswith(marker)]
+        # 別の県の市区町村が入った行や番号が空の行より、正しく埋まった行を優先する
+        rank = [(not is_contradictory(c), bool(c["jarl"])) for c in matched]
+        matched = [c for c, r in zip(matched, rank) if r == max(rank)]
+        if len(matched) == 1:
+            return matched[0]
         if matched:
-            # 別の県の市区町村が入った行や番号が空の行より、正しく埋まった行を優先する
-            return max(matched, key=lambda c: (not is_contradictory(c), bool(c["jarl"])))
-        warnings.append(f"[warn] {qso_label}: COMMENT中の県マーカー({marker})が候補行と一致しません")
+            pool = matched
+        else:
+            warnings.append(f"[warn] {qso_label}: COMMENT中の県マーカー({marker})が候補行と一致しません")
 
     if park in choices:
         idx = choices[park]
-        if 1 <= idx <= len(candidates):
+        if not 1 <= idx <= len(candidates):
+            warnings.append(
+                f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため無視")
+        elif candidates[idx - 1] in pool:
             entry = candidates[idx - 1]
             if is_contradictory(entry):
                 warnings.append(f"[warn] {qso_label}: -c/--choiceで選んだ行{idx}は県名と市区町村が食い違っています"
                                 f"({entry['pref_col']} / {entry['muni_col']})")
             return entry
-        warnings.append(
-            f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため、先頭候補を使用")
-        return candidates[0]
+        else:
+            warnings.append(
+                f"[warn] {qso_label}: -c/--choiceの行{idx}がCOMMENT中の県マーカーと食い違うため、マーカーを優先")
 
     area = re.search(r"/(\d)(?:/|$)", station.strip())
     if area:
-        narrowed = [c for c in candidates if c["area"] == area.group(1)]
-        if len(narrowed) == 1:
-            return narrowed[0]
-        candidates = narrowed or candidates
+        pool = [c for c in pool if c["area"] == area.group(1)] or pool
+        if len(pool) == 1:
+            return pool[0]
 
     warnings.append(
-        f"[warn] {qso_label}: 複数県にまたがる公園でCOMMENTに県マーカーが無く、"
-        f"-c/--choiceの指定も無いため、先頭候補を使用")
-    return candidates[0]
+        f"[warn] {qso_label}: 候補を1行に絞れないため、先頭候補を使用 "
+        f"({pool[0]['muni_col']} {pool[0]['jarl']})。-c/--choiceで指定できます")
+    return pool[0]
 
 
 def list_ambiguous_parks(ref_table):
@@ -376,14 +396,21 @@ def main():
         new_record = record
         has_state = bool(field_value(record, MY_STATE_TAG_RE).strip())
         has_cnty = bool(old_cnty)
+        old_state = field_value(record, MY_STATE_TAG_RE).strip()
+        conflict = not args.overwrite and pair_conflict(old_state, old_cnty, my_state)
+        if conflict:
+            warnings.append(
+                f"[warn] {qso_label}: 既存の{'MY_STATE' if old_state else 'MY_CNTY'}="
+                f"{old_state or old_cnty} と{entry['jarl']}の県が違います。食い違う組になるため"
+                f"もう片方は付与しません。--overwrite で両方を付け直せます")
 
-        if has_state and not args.overwrite:
+        if conflict or (has_state and not args.overwrite):
             stats["skipped_existing"] += 1
         else:
             new_record = replace_or_append_field(new_record, "my_state", my_state, MY_STATE_TAG_RE)
             stats["state_added"] += 1
 
-        if has_cnty and not args.overwrite:
+        if conflict or (has_cnty and not args.overwrite):
             pass
         else:
             new_record = replace_or_append_field(new_record, "my_cnty", my_cnty, MY_CNTY_TAG_RE)

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- TQSL 2.8.6 の config.xml から試験に要る構造だけを写したもの -->
+<tqslconfig><locpage><locfields>
+<field Id="JA_PREFECTURE"><enums dependency="339">
+<enum value="09">Nagano</enum><enum value="16">Gunma</enum></enums></field>
+<field Id="JA_CITY_GUN_KU">
+<enums dependency="09"><enum value="0908">Komoro</enum><enum value="09015">Higashichikuma</enum></enums>
+<enums dependency="16"><enum value="1611">Annaka</enum></enums></field>
+</locfields></locpage></tqslconfig>

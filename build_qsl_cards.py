@@ -31,6 +31,7 @@ QSLカード印刷用スクリプト
   python3 build_qsl_cards.py 入力.adif --clean     # detail/に残る前回の局のCSVを削除
 
 CHANGELOG:
+    1.04 (2026-12-25) "JP-" 記載の有無の判定で、PoLoのCOMMENTSタグも見るよう修正。
     1.03 (2026-12-24) detail/に前回の局のCSVが残っている場合に警告する(ラベルに混ざる
          ため)。--clean で削除できる。KH0/7K1AAAやVK9X/JA1AAAの局の判定を修正。
          改行・行末空白を含む値で長さがずれる不具合を修正。標準入力("-")に対応。
@@ -50,7 +51,7 @@ CHANGELOG:
          (pivot_qso_for_glabels.py の normalize_call() と同じロジック)。
 """
 
-__version__ = "1.03"
+__version__ = "1.04"
 
 import argparse
 import csv
@@ -85,7 +86,7 @@ def pota_ref_without_comment_mark(fields):
     ref = fields.get("my_pota_ref", "").strip()
     if not ref:
         return False
-    comment = fields.get("comment", "")
+    comment = fields.get("comment", "") + " " + fields.get("comments", "")
     return "JP-" not in comment.upper()
 
 

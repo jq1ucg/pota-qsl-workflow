@@ -132,6 +132,7 @@ jarl_area_pota_mapping.csv(JARLエリア番号↔都道府県↔POTA県コード
                           する。再取得に失敗した場合は、キャッシュ済みの値を残す。
                         既存のPOTA-REF.csvの行は更新されないため、上記の町村・市・島の
                         公園がある場合は、その行を直すか-nで作り直すこと。
+    1.10.0 (2026-12-25) 統合前の別ブランチの1.9.0と1.8.2を統合(両方の修正を含む)。
 """
 
 import argparse
@@ -147,7 +148,7 @@ import time
 import urllib.parse
 import urllib.request
 
-__version__ = "1.8.2"
+__version__ = "1.10.0"
 
 DEFAULT_JOBS = 10
 # 通信の失敗(URLError・タイムアウト・切断はOSError)。1件の失敗で全体を止めない

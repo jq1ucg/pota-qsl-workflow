@@ -43,11 +43,11 @@ times are UTC; records are not sorted.
 
 ## POTA-REF.csv
 - Area column = JARL area operated from (`/n`), not derived from the park.
-- One row per area for cross-border parks; the row is picked by `/n`.
+- Several rows for cross-border parks. Pick order (`select_ref_entry`): `(JP-XX)`
+  in COMMENT, `-c`, `/n`, else the first row with a warning.
   JP-0012: area 0 = JP-NN JCC0908, area 1 = JP-GM JCC1611.
 - Geocoded JCC comes from the park's center point and can be wrong for the actual
   site (it was for JP-0012, 0123, 1341): confirm with the user.
-- JP-0209 has two rows with an Aichi code under Gifu/Mie (an old bug of
-  `build_pota_ref_csv.py`); row choice skips them. `-c JP-0209:2` and `:4` pick them
-  and warn. Removing them would shift the row numbers.
+- JP-0209 has one row each for Aichi, Gifu and Mie, all in area 2, so `/2` cannot
+  pick one: use the COMMENT marker or `-c JP-0209:n`.
 - Drop trailing letters of JCG codes (`09015C` → `JCG09015`), per the user.

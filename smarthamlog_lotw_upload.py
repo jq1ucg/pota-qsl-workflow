@@ -98,6 +98,11 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
+  1.10.0 MY_STATE/MY_CNTYの片方だけが既存で、POTA-REF.csvと県が食い違う場合、
+         もう片方を付与せず警告する(polo-lotw-fill.py 1.6.0以降が必要。古い場合は
+         エラーで知らせる)。config.xmlが壊れている場合はチェックを省略して続行する。
+         終了コード8の説明に「QSOデータの誤り」を追加。
+         (1.8.0/1.9.0は統合前の別ブランチの版。その修正もすべて含む)
   1.7.2  --sign-onlyで同名の.tq8が既にある場合、上書きせず "-2" などを付けて保存
          する(署名済みのQSOは重複扱いになり、送信前の.tq8を失うと
          --action all での再署名が必要になるため)。
@@ -152,7 +157,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.7.2"
+VERSION = "1.10.0"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -278,6 +283,8 @@ def load_fill_module():
     spec = importlib.util.spec_from_file_location("polo_lotw_fill", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    if tuple(int(x) for x in mod.VERSION.split(".")) < (1, 6, 0):
+        sys.exit(f"[error] polo-lotw-fill.py は 1.6.0 以降が必要です(現在 {mod.VERSION}): {path}")
     return mod
 
 
@@ -353,10 +360,16 @@ def normalize_record(fields, args, ctx, label):
                          f"MY_STATE/MY_CNTYを付与できません")
             else:
                 state = digits[:2]
-                if set_field(fields, "MY_STATE", state, args.overwrite):
+                have = get(fields, "MY_STATE").strip(), get(fields, "MY_CNTY").strip()
+                conflict = not args.overwrite and mod.pair_conflict(*have, state)
+                if conflict:
+                    w.append(f"[warn] {label}: 既存の{'MY_STATE' if have[0] else 'MY_CNTY'}="
+                             f"{have[0] or have[1]} と{entry['jarl']}の県が違います。食い違う組になるため"
+                             f"もう片方は付与しません。--overwrite で両方を付け直せます")
+                if not conflict and set_field(fields, "MY_STATE", state, args.overwrite):
                     st["state_added"] += 1
                 cnty = digits if args.cnty_format == "plain" else f"{state},{digits}"
-                if set_field(fields, "MY_CNTY", cnty, args.overwrite):
+                if not conflict and set_field(fields, "MY_CNTY", cnty, args.overwrite):
                     st["cnty_added"] += 1
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
                 got = get(fields, "MY_STATE").strip(), get(fields, "MY_CNTY").strip()
@@ -426,7 +439,11 @@ def load_ja_choices(path):
 def check_ja_locations(by_station, config_path):
     """MY_STATE/MY_CNTYの組がTQSLの選択肢に存在するか検査して警告を表示。
     戻り値: 不正な組の数"""
-    prefs, cities = load_ja_choices(config_path)
+    try:
+        prefs, cities = load_ja_choices(config_path)
+    except (OSError, SyntaxError) as e:  # ParseErrorはSyntaxErrorの派生
+        print(f"[warn] {config_path} を解析できません: {e}", file=sys.stderr)
+        prefs = cities = None
     if not prefs or not cities:
         print(f"[warn] {config_path} から JA_PREFECTURE/JA_CITY_GUN_KU を読めないため"
               f"事前チェックを省略します", file=sys.stderr)
@@ -681,7 +698,8 @@ def main():
             print(f"[warn] {station}: exit=8 署名対象QSOが0件でした"
                   f"{'(.tq8は作成されていません)' if args.sign_only else '(何もアップロードされていません)'}"
                   f"  (ログ: {log})\n"
-                  "       全QSOが『TQSLの署名済み記録との重複』か『証明書のQSO有効期間外』です。\n"
+                  "       全QSOが『TQSLの署名済み記録との重複』か『証明書のQSO有効期間外』、\n"
+                  "       または『QSOデータの誤り』(MY_STATE/MY_CNTY等)です。上のTQSLの出力を確認してください。\n"
                   "       - 過去に同じQSOを署名/アップロード済みなら --action all で再署名できます\n"
                   "         (LoTW側で重複は無視されます)\n"
                   "       - それでも0件なら、TQSLで当該局の証明書のQSO開始/終了日を確認してください",
