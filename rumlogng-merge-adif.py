@@ -30,7 +30,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
 オプション:
   input                 入力ADIFファイル(複数指定可・省略時は標準入力)
   -o, --output          出力先ファイルパス(省略時は標準出力)
-  --dedupe              CALL+QSO_DATE+TIME_ON+BAND+MODE が同一のレコードを重複除去
+  --dedupe              CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODE が同一のレコードを重複除去
   --pota-field NAME      検証対象のPOTAタグ名 (default: my_pota_ref)
                         (タグ有無の集計・警告表示にのみ使用。値の変更は行わない)
   -s, --station-callsign CALLSIGN
@@ -75,6 +75,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
   1.5.1  -scのMY_CNTYを "10,100108" から "100108" に変更(TQSL 2.8.6が前者を
          拒否するため)。改行・行末空白・日本語を含む値で長さがずれ、後ろの
          タグが壊れる不具合を修正。値が空の既存タグは「無い」ものとして扱う。
+  1.5.2  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
 """
 
 import argparse
@@ -82,7 +83,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -139,7 +140,7 @@ def dedupe_key(record: str):
     return (
         f.get("CALL", "").upper(),
         f.get("QSO_DATE", ""),
-        f.get("TIME_ON", ""),
+        f.get("TIME_ON", "")[:4],  # 秒の有無はログソフトにより違う
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
     )
@@ -214,7 +215,7 @@ def main():
     ap.add_argument('input', nargs='*', help='入力ADIFファイル(複数指定可・省略時は標準入力)')
     ap.add_argument('-o', '--output', metavar="PATH", help='出力先ファイルパス(省略時は標準出力)')
     ap.add_argument('--dedupe', action='store_true',
-                     help='CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去')
+                     help='CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODEが同一のレコードを重複除去')
     ap.add_argument('--pota-field', default='my_pota_ref',
                      help='検証対象のPOTAタグ名 (default: my_pota_ref)')
     ap.add_argument('-s', '--station-callsign', metavar='CALLSIGN',

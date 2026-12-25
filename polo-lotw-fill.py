@@ -47,6 +47,9 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.3.1  県名と市区町村の県が食い違う行を -c で選んだ場合と、残した既存の
+         MY_STATEが付与するMY_CNTYと違う県の場合に警告する。-lcの一覧にも
+         食い違いを表示する。
   1.3.0  MY_CNTYを "21,2105" から "2105" に変更(TQSL 2.8.6が前者を拒否する
          ため)。既存の旧形式の値も直す。複数行ある公園は自局の /n と同じ
          エリアの行を選ぶ。"JP-0001,JP-0002" は先頭の公園で突合する。
@@ -69,7 +72,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -165,10 +168,17 @@ def plain_cnty(value):
     return m.group(1) if m else value
 
 
-def is_consistent(entry):
-    """都道府県名の列と市区/郡名の列が同じ県を指しているか"""
+def is_contradictory(entry):
+    """都道府県名の列と市区/郡名の列が別の県を指しているか(古い自動生成の誤り)"""
     pref = entry["pref_col"].partition("(")[2].rstrip(")")
-    return bool(pref) and entry["muni_col"].startswith(pref)
+    if pref.startswith("小笠原"):
+        pref = "東京都"
+    return bool(pref and entry["muni_col"]) and not entry["muni_col"].startswith(pref)
+
+
+def state_mismatch(state, cnty):
+    """MY_STATEとMY_CNTYの県が違うか(TQSLは県ごとの一覧に無いMY_CNTYを拒否する)"""
+    return bool(state and cnty) and not cnty.startswith(state)
 
 
 def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, station=""):
@@ -182,14 +192,18 @@ def select_ref_entry(park, candidates, comment, choices, qso_label, warnings, st
         marker = m.group(1).upper()
         matched = [c for c in candidates if c["pref_col"].upper().startswith(marker)]
         if matched:
-            # 別の県の市区町村が入った行より、県名と一致する行を優先する
-            return next((c for c in matched if is_consistent(c)), matched[0])
+            # 別の県の市区町村が入った行や番号が空の行より、正しく埋まった行を優先する
+            return max(matched, key=lambda c: (not is_contradictory(c), bool(c["jarl"])))
         warnings.append(f"[warn] {qso_label}: COMMENT中の県マーカー({marker})が候補行と一致しません")
 
     if park in choices:
         idx = choices[park]
         if 1 <= idx <= len(candidates):
-            return candidates[idx - 1]
+            entry = candidates[idx - 1]
+            if is_contradictory(entry):
+                warnings.append(f"[warn] {qso_label}: -c/--choiceで選んだ行{idx}は県名と市区町村が食い違っています"
+                                f"({entry['pref_col']} / {entry['muni_col']})")
+            return entry
         warnings.append(
             f"[warn] {qso_label}: -c/--choiceで指定された行番号{idx}が候補数({len(candidates)})の範囲外のため、先頭候補を使用")
         return candidates[0]
@@ -216,7 +230,8 @@ def list_ambiguous_parks(ref_table):
             continue
         lines.append(f"{park}:")
         for idx, entry in enumerate(candidates, 1):
-            lines.append(f"  {idx} -> {park},{entry['pref_col']},{entry['muni_col']},{entry['jarl']}")
+            lines.append(f"  {idx} -> {park},{entry['pref_col']},{entry['muni_col']},{entry['jarl']}"
+                         f"{'  ※県名と市区町村が食い違い' if is_contradictory(entry) else ''}")
     return lines
 
 
@@ -371,6 +386,11 @@ def main():
         else:
             new_record = replace_or_append_field(new_record, "my_cnty", my_cnty, MY_CNTY_TAG_RE)
             stats["cnty_added"] += 1
+
+        state, cnty = (field_value(new_record, t).strip() for t in (MY_STATE_TAG_RE, MY_CNTY_TAG_RE))
+        if state_mismatch(state, cnty):
+            warnings.append(f"[warn] {qso_label}: MY_STATE={state} とMY_CNTY={cnty} の県が違います。"
+                            f"--overwrite で両方を付け直せます")
 
         has_jarl = bool(field_value(new_record, jarl_tag_re).strip())
         if has_jarl and not args.overwrite:

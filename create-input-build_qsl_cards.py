@@ -53,10 +53,11 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
     --sig-value VALUE       POTAを表すsig-fieldの値 (default: POTA。大文字小文字区別なし)
     --pota-field NAME       付与先タグ名 (default: my_pota_ref)
     -f, --force             既にpota-fieldがあるレコードも上書きする(省略時はスキップ)
-    --dedupe                CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去
+    --dedupe                CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODEが同一のレコードを重複除去
     --version               バージョン番号を表示して終了
 
 変更履歴:
+    1.3.2  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
     1.3.1  日本語を含むAPP_CQRLOG_PROFILEを除去すると後ろのタグまで消える
            不具合と、改行・行末空白を含む値で長さがずれる不具合を修正。
     1.3.0  レコード内タグの並べ替えに対応。QSO_DATE→TIME_ON→CALLの順で
@@ -75,7 +76,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
@@ -215,7 +216,7 @@ def dedupe_key(record: str):
     return (
         f.get("CALL", "").upper(),
         f.get("QSO_DATE", ""),
-        f.get("TIME_ON", ""),
+        f.get("TIME_ON", "")[:4],  # 秒の有無はログソフトにより違う
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
     )
@@ -252,7 +253,7 @@ def main():
     ap.add_argument('-f', '--force', action='store_true',
                      help='既にpota-fieldがあるレコードも上書きする(省略時はスキップ)')
     ap.add_argument('--dedupe', action='store_true',
-                     help='CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去')
+                     help='CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODEが同一のレコードを重複除去')
     ap.add_argument('--version', action='version',
                      version=f'create-input-build_qsl_cards.py {VERSION}')
     args = ap.parse_args()

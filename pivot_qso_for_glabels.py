@@ -33,6 +33,7 @@ glabelsの差し込み印刷(Merge)で1ラベルに複数QSOを印刷するた�
 1つにまとめられる。
 
 CHANGELOG:
+    1.24 (2026-12-25) --per-labelに0以下を指定した場合をエラーにする(負数では空のCSVができていた)。
     1.23 (2026-12-24) KH0/7K1AAAやVK9X/JA1AAAの局の判定と、小文字のコールサインが別の局に
          なる不具合を修正。BOM付きの除外リストで先頭の局が除外されない不具合を修正。
     1.22 (2026-08-17) -cn/--column-names オプションを追加。出力(横持ち)のカラム名・
@@ -64,7 +65,7 @@ CHANGELOG:
          - -o/--output にディレクトリを指定した場合のエラーチェック
 """
 
-__version__ = "1.23"
+__version__ = "1.24"
 
 import argparse
 import csv
@@ -332,6 +333,8 @@ def main():
     parser.add_argument("--sort", action="store_true", default=True,
                          help="QSO_DATE,TIME_ON順にソートする(デフォルト有効)")
     args = parser.parse_args()
+    if args.per_label < 1:
+        parser.error("--per-label には1以上を指定してください")
 
     if args.column_names is not None:
         fields = parse_column_names(args.column_names)

@@ -12,7 +12,7 @@ polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFに�
 
 オプション:
     -o, --output   出力ファイル名 (省略時: merged.adi)
-    --dedupe       CALL+QSO_DATE+TIME_ON+BAND+MODE が同一のレコードを重複除去
+    --dedupe       CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODE が同一のレコードを重複除去
     -a             各ファイルのヘッダ行 "POTA at JP-xxxx 公園名 on YYYY-MM-DD" から
                    "JP-xxxx 公園名" を抽出し、そのファイル内の各レコードに追加する
     -c COMMENT     任意の文字列を各レコードに追加する(-aの後ろに追加)
@@ -21,6 +21,7 @@ polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFに�
     --version      バージョン番号を表示して終了
 
 変更履歴:
+    1.1.2  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
     1.1.1  改行・行末空白を含む値で長さがずれる不具合と、長さが文字の途中を指す
            値で異常終了する不具合を修正。
 """
@@ -30,7 +31,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -111,7 +112,7 @@ def dedupe_key(record: str):
     return (
         f.get("CALL", "").upper(),
         f.get("QSO_DATE", ""),
-        f.get("TIME_ON", ""),
+        f.get("TIME_ON", "")[:4],  # 秒の有無はログソフトにより違う
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
     )

@@ -1,7 +1,7 @@
 # smarthamlog_lotw_upload.py 利用ガイド
 
 Smart HAMLOG が出力した ADIF を LoTW 用に整形し、TQSL の CLI で署名・アップロードする
-スクリプトです(v1.7.1 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
+スクリプトです(v1.7.2 時点)。POTA 運用(JA)の QSO を、運用エリア(`/0` `/1` ...)ごとに
 LoTW へ送る用途を想定しています。
 
 ## 1. 必要なもの
@@ -132,7 +132,7 @@ JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡
 | ファイル | 内容 |
 |---|---|
 | `YYYYMMDD-JQ1UCG-0_lotw.adif` | 整形後の ADIF(局ごと) |
-| `YYYYMMDD-JQ1UCG-0_lotw.tq8` | 署名済みファイル(`--sign-only` のとき) |
+| `YYYYMMDD-JQ1UCG-0_lotw.tq8` | 署名済みファイル(`--sign-only` のとき)。同名があれば上書きせず `-2` などを付ける |
 | `YYYYMMDD-JQ1UCG-0_lotw.tqsl.log` | TQSL の実行ログ(コマンド、終了コード、出力) |
 
 ## 9. 終了コード

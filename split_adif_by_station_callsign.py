@@ -22,10 +22,11 @@ STATION_CALLSIGNタグが無い(または空の)レコードは警告を表示�
 オプション:
     input                 入力ADIFファイル(複数指定可)
     -o, --output-dir DIR  出力先ディレクトリ(省略時: output/。無ければ作成する)
-    --dedupe              CALL+QSO_DATE+TIME_ON+BAND+MODE が同一のレコードを重複除去
+    --dedupe              CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODE が同一のレコードを重複除去
     --version             バージョン番号を表示して終了
 
 変更履歴:
+    1.0.2  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
     1.0.1  STATION_CALLSIGNの大文字小文字の違いを同じ局として扱う(Mac/Windowsで
            片方のファイルが上書きされて消えるため)。改行や行末空白を含む値で
            長さがずれる不具合を修正。
@@ -39,7 +40,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -96,7 +97,7 @@ def dedupe_key(record: str):
     return (
         f.get("CALL", "").upper(),
         f.get("QSO_DATE", ""),
-        f.get("TIME_ON", ""),
+        f.get("TIME_ON", "")[:4],  # 秒の有無はログソフトにより違う
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
     )
@@ -126,7 +127,7 @@ def main():
     ap.add_argument('-o', '--output-dir', metavar="DIR", default="output",
                      help='出力先ディレクトリ(省略時: output/。無ければ作成する)')
     ap.add_argument('--dedupe', action='store_true',
-                     help='CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去')
+                     help='CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODEが同一のレコードを重複除去')
     ap.add_argument('--version', action='version',
                      version=f'split_adif_by_station_callsign.py {VERSION}')
     args = ap.parse_args()
