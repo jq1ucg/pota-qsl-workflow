@@ -8,7 +8,8 @@ They are updated by hand, so check the version printed in a pasted log first.
 `python3 smarthamlog_lotw_upload.py -p POTA-REF.csv *.adi -o output --upload`
 - 2026-11-07..09: 329 QSOs (/0 247, /1 82) uploaded, exit 0.
 - `--sign-only` already records QSOs as signed, so a later `--upload` finds none
-  (exit 8). Upload directly, or add `--action all` (confirmed to work).
+  (exit 8). So an existing `.tq8` is never overwritten (`-2`, `-3` … is added).
+  Upload directly, or add `--action all` (confirmed to work).
 - Station Locations: `POTA-nAREA` from the `/n` suffix (0, 1, 2 exist);
   plain `JQ1UCG` has a separate home location.
 
@@ -47,6 +48,6 @@ times are UTC; records are not sorted.
 - Geocoded JCC comes from the park's center point and can be wrong for the actual
   site (it was for JP-0012, 0123, 1341): confirm with the user.
 - JP-0209 has two rows with an Aichi code under Gifu/Mie (an old bug of
-  `build_pota_ref_csv.py`); row choice skips them. Removing them would shift the
-  row numbers of `-c JP-0209:n`.
+  `build_pota_ref_csv.py`); row choice skips them. `-c JP-0209:2` and `:4` pick them
+  and warn. Removing them would shift the row numbers.
 - Drop trailing letters of JCG codes (`09015C` → `JCG09015`), per the user.

@@ -53,10 +53,11 @@ POTAアプリ(POTA公式ロギングアプリ)からエクスポートしたADIF
     --sig-value VALUE       POTAを表すsig-fieldの値 (default: POTA。大文字小文字区別なし)
     --pota-field NAME       付与先タグ名 (default: my_pota_ref)
     -f, --force             既にpota-fieldがあるレコードも上書きする(省略時はスキップ)
-    --dedupe                CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去
+    --dedupe                CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODEが同一のレコードを重複除去
     --version               バージョン番号を表示して終了
 
 変更履歴:
+    1.3.3  --dedupeでTIME_ONを分まで比べる(0101と010100を同じQSOとして扱う)。
     1.3.2  宣言長が合わないフィールドを補正する(文字数で数えた日本語の値が
            途中で切れる、長すぎる宣言長で次のタグの"<"が値に入る、の2つ)。
            値の中の"<TAG:n>"という文字列を別のフィールドとして重複出力する
@@ -79,7 +80,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.3.2"
+VERSION = "1.3.3"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 FIELD_RE = re.compile(r"<(\w+):(\d+)(?::[^>]*)?>", re.IGNORECASE)
@@ -232,7 +233,7 @@ def dedupe_key(record: str):
     return (
         f.get("CALL", "").upper(),
         f.get("QSO_DATE", ""),
-        f.get("TIME_ON", ""),
+        f.get("TIME_ON", "")[:4],  # 秒の有無はログソフトにより違う
         f.get("BAND", "").upper(),
         f.get("MODE", "").upper(),
     )
@@ -269,7 +270,7 @@ def main():
     ap.add_argument('-f', '--force', action='store_true',
                      help='既にpota-fieldがあるレコードも上書きする(省略時はスキップ)')
     ap.add_argument('--dedupe', action='store_true',
-                     help='CALL+QSO_DATE+TIME_ON+BAND+MODEが同一のレコードを重複除去')
+                     help='CALL+QSO_DATE+TIME_ON(分まで)+BAND+MODEが同一のレコードを重複除去')
     ap.add_argument('--version', action='version',
                      version=f'create-input-build_qsl_cards.py {VERSION}')
     args = ap.parse_args()

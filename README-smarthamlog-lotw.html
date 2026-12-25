@@ -107,7 +107,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 16
 
 <div class="wrap">
   <header class="top">
-    <span class="kicker">smarthamlog_lotw_upload.py v1.7.1</span>
+    <span class="kicker">smarthamlog_lotw_upload.py v1.7.2</span>
     <h1>Smart HAMLOG の ADIF を LoTW へ送る</h1>
     <p class="lead">Smart HAMLOG が出力した ADIF を整形し、TQSL の CLI で署名して LoTW へアップロードします。POTA 運用(JA)の QSO を、運用エリア(<code>/0</code> <code>/1</code> …)ごとに送る用途を想定しています。</p>
   </header>
@@ -249,7 +249,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 16
         <thead><tr><th>ファイル</th><th>内容</th></tr></thead>
         <tbody>
           <tr><td><code>YYYYMMDD-JQ1UCG-0_lotw.adif</code></td><td>整形後の ADIF(局ごと)。</td></tr>
-          <tr><td><code>YYYYMMDD-JQ1UCG-0_lotw.tq8</code></td><td>署名済みファイル(<code>--sign-only</code> のとき)。</td></tr>
+          <tr><td><code>YYYYMMDD-JQ1UCG-0_lotw.tq8</code></td><td>署名済みファイル(<code>--sign-only</code> のとき)。同名があれば上書きせず <code>-2</code> などを付けます。</td></tr>
           <tr><td><code>YYYYMMDD-JQ1UCG-0_lotw.tqsl.log</code></td><td>TQSL の実行ログ(コマンド、終了コード、出力)。</td></tr>
         </tbody>
       </table></div>
@@ -296,7 +296,7 @@ footer { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 16
     </section>
   </main>
 
-  <footer>リポジトリ: jq1ucg/pota-qsl-workflow ・ 対象スクリプト: smarthamlog_lotw_upload.py v1.7.1</footer>
+  <footer>リポジトリ: jq1ucg/pota-qsl-workflow ・ 対象スクリプト: smarthamlog_lotw_upload.py v1.7.2</footer>
 </div>
 
 <script>

@@ -98,6 +98,10 @@ Smart HAMLOG 出力 ADIF の特徴と、本スクリプトの対処:
   3 TQSLが署名対象QSOを0件と判断(全QSOが重複または期間外。TQSL終了コード8)
 
 変更履歴:
+  1.7.2  --sign-onlyで同名の.tq8が既にある場合、上書きせず "-2" などを付けて保存
+         する(署名済みのQSOは重複扱いになり、送信前の.tq8を失うと
+         --action all での再署名が必要になるため)。
+         残した既存のMY_STATEが付与するMY_CNTYと違う県の場合に警告する。
   1.7.1  旧形式のMY_CNTY("09,0908")が入力にあれば "0908" に直す。事前チェックが
          旧形式を「問題なし」としていた不具合を修正。値が空の既存タグは
          「無い」ものとして扱う。STATION_CALLSIGNの大文字小文字の違いを同じ局と
@@ -148,7 +152,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 
 EOR_RE = re.compile(rb"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(rb"<eoh>", re.IGNORECASE)
@@ -355,6 +359,10 @@ def normalize_record(fields, args, ctx, label):
                 if set_field(fields, "MY_CNTY", cnty, args.overwrite):
                     st["cnty_added"] += 1
                 set_field(fields, args.jarl_field.upper(), entry["jarl"], args.overwrite)
+                got = get(fields, "MY_STATE").strip(), get(fields, "MY_CNTY").strip()
+                if mod.state_mismatch(*got):
+                    w.append(f"[warn] {label}: MY_STATE={got[0]} とMY_CNTY={got[1]} の県が違います。"
+                             f"--overwrite で両方を付け直せます")
     elif ctx["ref_table"] is not None:
         st["no_pota_ref"] += 1
 
@@ -447,6 +455,15 @@ def parse_locations(specs):
         k, v = s.split("=", 1)
         locs[k.strip().upper()] = v.strip()
     return locs
+
+
+def new_tq8_path(adif_path):
+    """まだ無い.tq8のパスを返す。署名済みで未送信かもしれないファイルは上書きしない"""
+    path, n = adif_path.with_suffix(".tq8"), 2
+    while path.exists():
+        path = adif_path.with_name(f"{adif_path.stem}-{n}.tq8")
+        n += 1
+    return path
 
 
 def build_tqsl_cmd(tqsl, adif_path, location, args, tq8_path=None):
@@ -638,7 +655,7 @@ def main():
     failed = False
     nothing = False
     for station, adif_path, location, n in jobs:
-        tq8 = adif_path.with_suffix(".tq8") if args.sign_only else None
+        tq8 = new_tq8_path(adif_path) if args.sign_only else None
         cmd = build_tqsl_cmd(tqsl or "tqsl", adif_path, location, args, tq8)
         if not do_tqsl:
             print(f"[dry-run] {mask_cmd(cmd)}", file=sys.stderr)
