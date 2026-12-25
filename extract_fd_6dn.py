@@ -28,39 +28,29 @@ def extract_datetime(line):
     
     return date + time
 
-def add_fd_tags(line):
-    """FD側タグを付与"""
+def add_tags(line, tags):
+    """タグを付与する。同じタグが既にあれば、二重にならないよう取り除いてから付ける"""
     line = line.rstrip()
     if not line.lower().endswith('<eor>'):
         return line + '\n'
-    
-    line = line[:-5]  # <eor> を削除
-    
-    tags = [
-        '<station_callsign:8>JL1ICY/1',
-        '<my_state:2>10',
-        '<my_cnty:6>100123',
-        '<jccjcgaja:9>JCC100123'
-    ]
-    
-    return line + ' ' + ' '.join(tags) + ' <eor>\n'
+
+    data = line[:-5].encode('utf-8')  # <eor> を削除。ADIFの長さはバイト数で数える
+    for name in tags:
+        pattern = re.compile(rf'<{name}:(\d+)(?::[^>]*)?>'.encode(), re.IGNORECASE)
+        while m := pattern.search(data):
+            data = data[:m.start()] + data[m.end() + int(m.group(1)):]
+    fields = ' '.join(f'<{name}:{len(value)}>{value}' for name, value in tags.items())
+    return data.decode('utf-8', errors='replace') + ' ' + fields + ' <eor>\n'
+
+def add_fd_tags(line):
+    """FD側タグを付与"""
+    return add_tags(line, {'station_callsign': 'JL1ICY/1', 'my_state': '10',
+                           'my_cnty': '100123', 'jccjcgaja': 'JCC100123'})
 
 def add_six_tags(line):
     """6DN側タグを付与"""
-    line = line.rstrip()
-    if not line.lower().endswith('<eor>'):
-        return line + '\n'
-    
-    line = line[:-5]  # <eor> を削除
-    
-    tags = [
-        '<station_callsign:8>JL1ICY/1',
-        '<my_state:2>12',
-        '<my_cnty:4>1224',
-        '<jccjcgaja:7>JCC1224'
-    ]
-    
-    return line + ' ' + ' '.join(tags) + ' <eor>\n'
+    return add_tags(line, {'station_callsign': 'JL1ICY/1', 'my_state': '12',
+                           'my_cnty': '1224', 'jccjcgaja': 'JCC1224'})
 
 def main():
     if len(sys.argv) < 2:

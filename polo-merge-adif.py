@@ -21,6 +21,8 @@ polo-merge-adif.py - 複数のADIFファイル(PoLo出力等)を1つのADIFに�
     --version      バージョン番号を表示して終了
 
 変更履歴:
+    1.1.3  出力ファイルが入力にも含まれ、それが本スクリプトの前回の出力なら
+           読み飛ばす(警告だけではQSOが実行のたびに倍増するため)。
     1.1.2  COMMENTS等の長さが文字数で数えられた日本語のADIFで、-a/-cの内容が
            値の途中に入る不具合を修正。出力ファイルが入力にも含まれる場合
            (*.adi -o merged.adi の2回目など)に、QSOが二重になる恐れを警告する。
@@ -35,7 +37,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -166,6 +168,11 @@ def main():
             skipped_files.append(fname)
             continue
         text = path.read_bytes().decode('utf-8', errors='replace')
+        if len(args.files) > 1 and path.resolve() == Path(args.output).resolve():
+            if text.startswith("ADIF Export merged by polo-merge-adif.py"):
+                print(f"警告: {fname} は前回の出力のため読み飛ばします", file=sys.stderr)
+                continue
+            print(f"警告: 入力の {fname} は出力ファイルでもあるため、結果で上書きします", file=sys.stderr)
 
         comment_parts = []
         if args.a:
@@ -194,10 +201,6 @@ def main():
 
     if len(skipped_files) == len(args.files):
         sys.exit(f"エラー: 入力ファイルが見つかりません: {skipped_files}")
-    out_path = Path(args.output)
-    if len(args.files) > 1 and any(Path(f).resolve() == out_path.resolve() for f in args.files):
-        print(f"警告: 出力ファイル {args.output} が入力にも含まれています。前回の出力であれば"
-              f"QSOが二重になるため、入力から外すか --dedupe を指定してください", file=sys.stderr)
     if skipped_files:
         print(f"警告: 見つからないファイルをスキップしました: {skipped_files}", file=sys.stderr)
 

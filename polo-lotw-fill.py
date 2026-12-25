@@ -47,6 +47,7 @@ LoTW(TQSL)アップロード用に MY_STATE / MY_CNTY を追加する。
   --version            バージョン番号を表示して終了
 
 変更履歴:
+  1.3.2  QSOが0件のADIFに、余分な<eor>を書く不具合を修正。
   1.3.1  旧形式のMY_CNTY("09,0908")を、公園が突合できないレコードでも直す。
   1.3.0  MY_CNTYを "21,2105" から "2105" に変更(TQSL 2.8.6が前者を拒否する
          ため)。既存の旧形式の値も直す。複数行ある公園は自局の /n と同じ
@@ -70,7 +71,7 @@ import csv
 import re
 import sys
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 
 MY_POTA_REF_TAG_RE_TMPL = r"<{field}:(\d+)(?::[A-Za-z]+)?>"
 JARL_TAG_RE_TMPL = r"<{field}:\d+(?::[A-Za-z]+)?>"
@@ -382,7 +383,7 @@ def main():
 
         out_records.append(new_record)
 
-    body_out = "<eor>".join(out_records) + "<eor>" + footer
+    body_out = "<eor>".join(out_records + [footer])
     result = header + body_out
 
     for w in warnings:

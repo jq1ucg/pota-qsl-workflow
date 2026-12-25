@@ -19,6 +19,7 @@ scripts, no build. Comments, help text and user docs are in Japanese.
 ## Read only when needed
 - Options: run `<script> --help`; do not read the whole script for them.
 - Inputs, outputs, special cases, label CSV steps: `docs/scripts.md`.
+- IC-7610 RTTY tool (separate from QSL work): `docs/ic7610/civ-rtty-notes.md`.
 - BEFORE touching LoTW/TQSL code, `MY_STATE`/`MY_CNTY`, `POTA-REF.csv` or Smart
   HAMLOG ADIF, or diagnosing a TQSL error: `docs/lotw-tqsl.md`.
 
