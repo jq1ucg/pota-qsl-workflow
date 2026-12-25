@@ -1,0 +1,5 @@
+$ create-input-build_qsl_cards.py nothing.adif
+[exit 1]
+--- stderr
+[error] ファイルが見つかりません: nothing.adif
+

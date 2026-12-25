@@ -45,7 +45,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
                         MY_CNTYが無い場合、-f無しでもMY_CNTYのみ付与される)
                         STATEは都道府県番号、AJACODEはJCC/JCG/AJAコード
                         (例: AJA100108)。
-                        MY_STATE=STATE, MY_CNTY=STATE,AJACODEの数字部分,
+                        MY_STATE=STATE, MY_CNTY=AJACODEの数字部分,
                         JCCJCGAJA=AJACODEそのまま
                         例: -sc 10,AJA100108
                           -> MY_STATE=10 / MY_CNTY=100108 / JCCJCGAJA=AJA100108
@@ -75,6 +75,7 @@ RUMLogNG からエクスポートしたADIFを、polo-lotw-fill.py が読み込�
   1.5.1  -scのMY_CNTYを "10,100108" から "100108" に変更(TQSL 2.8.6が前者を
          拒否するため)。改行・行末空白・日本語を含む値で長さがずれ、後ろの
          タグが壊れる不具合を修正。値が空の既存タグは「無い」ものとして扱う。
+  1.5.2  末尾などにあるタグの無い文字列を、QSOとして出力しない。
 """
 
 import argparse
@@ -82,7 +83,7 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 
 EOR_RE = re.compile(r"<eor>", re.IGNORECASE)
 EOH_RE = re.compile(r"<eoh>", re.IGNORECASE)
@@ -116,7 +117,7 @@ def parse_records(text: str):
     """<EOR>区切りのQSOレコード文字列のリストを返す(空要素は除外)"""
     records = []
     for chunk in EOR_RE.split(text):
-        if chunk.strip():
+        if FIELD_RE.search(chunk):  # タグの無い文字列はQSOではない
             records.append(trim_record(chunk))
     return records
 

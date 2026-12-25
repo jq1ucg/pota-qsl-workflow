@@ -9,9 +9,10 @@
   `STATION_CALLSIGN` (JARL area) and `MY_POTA_REF` (`JP-1181`) pairs and
   updates `POTA-REF.csv` incrementally. New parks come from
   `api.pota.app/program/parks/JP`; municipality and JCC/JCG/AJA from GSI
-  reverse geocoding + Geolonia addresses + the JARL list. Reads only
-  `MY_POTA_REF`: feed it Smart HAMLOG logs after a dry run of
-  `smarthamlog_lotw_upload.py`, not the raw export.
+  reverse geocoding + Geolonia addresses + the JARL list. Existing rows
+  are never changed: after a conversion fix, correct them by hand or rebuild with
+  `-n` (which drops hand-made corrections). Reads only `MY_POTA_REF`: feed it Smart
+  HAMLOG logs after a dry run of `smarthamlog_lotw_upload.py`, not the raw export.
 - **`polo-lotw-fill.py`** — looks up `MY_POTA_REF` in `POTA-REF.csv`, fills
   `MY_STATE`, `MY_CNTY` and a JCC/JCG/AJA tag for LoTW/TQSL. Row for a
   park with several rows: `(JP-XX)` in `COMMENT`, `-c`, own `/n` area, first row.

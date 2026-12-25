@@ -120,6 +120,14 @@ class TestAllScripts(Case):
         self.assertEqual(set(SCRIPTS) - used, set(), "試験の無いスクリプト")
 
 
+class TestGolden(Case):
+    def test_whole_outputs(self):
+        """tests/run.py (出力全体を tests/golden と比較)"""
+        r = subprocess.run([sys.executable, str(ROOT / "tests/run.py")], env=ENV,
+                           stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 class TestMerge(Case):
     def test_rumlogng(self):
         # ヘッダ無しで始まるファイル、重複、日本語を含む値

@@ -1,0 +1,20 @@
+$ pivot_qso_for_glabels.py calls.csv --per-label 2
+[exit 0]
+--- stdout
+CALL1,QSO_DATE1,TIME_ON1,BAND1,MODE1,RST_SENT1,RST_RCVD1,STATION_CALLSIGN1,QSO_COMMENT1,JCCJCGAJA1,CALL2,QSO_DATE2,TIME_ON2,BAND2,MODE2,RST_SENT2,RST_RCVD2,STATION_CALLSIGN2,QSO_COMMENT2,JCCJCGAJA2\r
+HL1/7K4QRC,2026/08/02,01:00,20m,SSB,59,59,,,,,,,,,,,,,\r
+ja1qra,2026/08/01,01:00,20m,SSB,59,59,,,,JA1QRA,2026/08/02,01:00,20m,SSB,59,59,,,\r
+
+--- stderr
+バージョン: {VERSION}
+入力ファイル数: 1
+局数: 2
+出力ラベル数(行数): 2  (1ラベルあたり最大2QSO)
+出力先: 標準出力
+
+$ pivot_qso_for_glabels.py empty.csv
+[exit 1]
+--- stderr
+エラー: 入力CSVに必要な列がありません(empty.csv): ['CALL', 'QSO_DATE', 'TIME_ON', 'BAND', 'MODE', 'RST_SENT', 'RST_RCVD', 'QSO_COMMENT']
+検出された列: None
+

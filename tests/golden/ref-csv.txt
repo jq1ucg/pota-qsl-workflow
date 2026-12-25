@@ -1,0 +1,129 @@
+$ build_pota_ref_csv.py -i polo1.adi -o new.csv --parks-json parks.json --no-muni
+[exit 0]
+--- stderr
+[info] -i指定によりADIFファイル 1件を対象とします(ディレクトリ再帰検索は行いません)
+[warn] polo1.adi レコード1: STATION_CALLSIGNタグが無いためスキップ
+[info] (エリア,公園REF) のユニークな組み合わせ 1件を抽出
+[info] 既存0件 / 新規1件
+[info] 公園情報キャッシュを使用: parks.json
+[info] 追加行数: 1
+[info] new.csv を更新しました(合計1行)
+
+$ build_pota_ref_csv.py -i polo2.adi -s JS1QSL -o new.csv --parks-json parks.json --no-muni
+[exit 0]
+--- stderr
+[info] -s指定: STATION_CALLSIGNタグが無いレコードはJS1QSL/<エリア番号>として補完します
+[info] 公園情報キャッシュを使用: parks.json
+[info] -i指定によりADIFファイル 1件を対象とします(ディレクトリ再帰検索は行いません)
+[warn] polo2.adi レコード0: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-TC)
+[warn] polo2.adi レコード0: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-GM)
+[warn] polo2.adi レコード1: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-TC)
+[warn] polo2.adi レコード1: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-GM)
+[warn] polo2.adi レコード2: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-TC)
+[warn] polo2.adi レコード2: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-GM)
+[warn] polo2.adi レコード3: STATION_CALLSIGNタグが無く、公園REF JP-9999 もpota.app APIに情報が無いため-s補完できずスキップ
+[warn] polo2.adi レコード5: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-1181, POTA県コードJP-TK)
+[info] (エリア,公園REF) のユニークな組み合わせ 2件を抽出
+[info] 既存1件 / 新規1件
+[info] 追加行数: 2
+[info] new.csv を更新しました(合計3行)
+
+$ build_pota_ref_csv.py . -n --dry-run --parks-json parks.json --no-muni
+[exit 0]
+--- stdout
+JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡名,JCC/JCG/AJA
+1,JP-1181,JP-TK(東京都),,
+9,JP-1181,JP-TK(東京都),,
+
+--- stderr
+[info] ADIFファイル 11件を検出
+[warn] ./polo1.adi レコード1: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./polo2.adi レコード0: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./polo2.adi レコード1: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./polo2.adi レコード2: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./polo2.adi レコード3: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./polo2.adi レコード5: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./pota_app.adif レコード4: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./rumlog.adi レコード1: STATION_CALLSIGNタグが無いためスキップ
+[warn] ./rumlog.adi レコード2: STATION_CALLSIGNタグが無いためスキップ
+[info] (エリア,公園REF) のユニークな組み合わせ 2件を抽出
+[info] 既存0件 / 新規2件
+[info] 公園情報キャッシュを使用: parks.json
+[info] 追加行数: 2
+
+$ build_pota_ref_csv.py -i polo2.adi -s JS1QSL -u -o new.csv --parks-json parks.json --no-muni
+[exit 0]
+--- stderr
+[info] -s指定: STATION_CALLSIGNタグが無いレコードはJS1QSL/<エリア番号>として補完します
+[info] 公園情報キャッシュを使用: parks.json
+[info] -i指定によりADIFファイル 1件を対象とします(ディレクトリ再帰検索は行いません)
+[warn] polo2.adi レコード0: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-TC)
+[warn] polo2.adi レコード0: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-GM)
+[warn] polo2.adi レコード1: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-TC)
+[warn] polo2.adi レコード1: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-GM)
+[warn] polo2.adi レコード2: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-TC)
+[warn] polo2.adi レコード2: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-0209, POTA県コードJP-GM)
+[warn] polo2.adi レコード3: STATION_CALLSIGNタグが無く、公園REF JP-9999 もpota.app APIに情報が無いため-s補完できずスキップ
+[warn] polo2.adi レコード5: STATION_CALLSIGNタグが無いため-s指定によりJS1QSL/1として補完(公園REF JP-1181, POTA県コードJP-TK)
+[info] (エリア,公園REF) のユニークな組み合わせ 2件を抽出
+[info] polo2.adi: STATION_CALLSIGNタグを4件追加して更新しました(バックアップ: polo2.adi.bak)
+[warn] polo2.adi レコード0: 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用してSTATION_CALLSIGNを追加します
+[warn] polo2.adi レコード0: STATION_CALLSIGNタグ JS1QSL/1 を追加しました
+[warn] polo2.adi レコード1: 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用してSTATION_CALLSIGNを追加します
+[warn] polo2.adi レコード1: STATION_CALLSIGNタグ JS1QSL/1 を追加しました
+[warn] polo2.adi レコード2: 公園REF JP-0209 は複数県(JP-TC,JP-GM)にまたがるため、先頭のPOTA県コードJP-TCのエリア番号1を使用してSTATION_CALLSIGNを追加します
+[warn] polo2.adi レコード2: STATION_CALLSIGNタグ JS1QSL/1 を追加しました
+[warn] polo2.adi レコード3: 公園REF JP-9999 がpota.app APIに見つからないためSTATION_CALLSIGNを追加できません
+[warn] polo2.adi レコード5: STATION_CALLSIGNタグ JS1QSL/1 を追加しました
+[info] -u指定によるSTATION_CALLSIGN追加: 合計4件
+[info] 既存2件 / 新規0件
+[info] 新規に追加すべき (エリア,公園REF) はありません
+
+$ build_pota_ref_csv.py -f --parks-json parks.json --no-muni
+[exit 0]
+--- stderr
+[info] 公園情報キャッシュを使用: parks.json
+[info] 全公園3件から4行を組み立て
+[info] POTA-REF.full.csv を新規作成しました(合計4行)
+
+=== POTA-REF.full.csv
+JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡名,JCC/JCG/AJA
+1,JP-0209,JP-GM(群馬県),,
+1,JP-0209,JP-TC(栃木県),,
+1,JP-1181,JP-TK(東京都),,
+8,JP-2000,JP-HK(北海道),,
+
+=== new.csv
+JARLエリア番号,公園REF番号,JP都道府県名,都道府県名+市区/郡名,JCC/JCG/AJA
+1,JP-0209,JP-GM(群馬県),,
+1,JP-0209,JP-TC(栃木県),,
+1,JP-1181,JP-TK(東京都),,
+
+=== polo2.adi
+ADIF Export from Ham2K Portable Logger
+POTA at JP-0209 県境公園 on 2026-08-02
+<ADIF_VER:5>3.1.4
+<PROGRAMID:4>POLO
+<EOH>
+
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM)  <station_callsign:8>JS1QSL/1 <EOR>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209  <station_callsign:8>JS1QSL/1 <EOR>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209  <station_callsign:8>JS1QSL/1 <EOR>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999 <EOR>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <EOR>
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>99 <MY_CNTY:7>99,9999 <JCCJCGAJA:7>JCC9999  <station_callsign:8>JS1QSL/1 <EOR>
+
+=== polo2.adi.bak
+ADIF Export from Ham2K Portable Logger
+POTA at JP-0209 県境公園 on 2026-08-02
+<ADIF_VER:5>3.1.4
+<PROGRAMID:4>POLO
+<EOH>
+
+<CALL:8>JA1QRA/1 <QSO_DATE:8>20260802 <TIME_ON:6>020000 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <COMMENTS:20>POTA JP-0209 (JP-GM) <EOR>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <EOR>
+<CALL:6>JE2QRB <QSO_DATE:8>20260802 <TIME_ON:6>020100 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-0209 <EOR>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020200 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-9999 <EOR>
+<CALL:6>JF3QRD <QSO_DATE:8>20260802 <TIME_ON:6>020300 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <EOR>
+<CALL:5>W1QRE <QSO_DATE:8>20260802 <TIME_ON:6>020400 <BAND:3>20m <MODE:3>SSB <RST_SENT:2>59 <RST_RCVD:2>59 <MY_POTA_REF:7>JP-1181 <MY_STATE:2>99 <MY_CNTY:7>99,9999 <JCCJCGAJA:7>JCC9999 <EOR>
+

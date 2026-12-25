@@ -1,0 +1,13 @@
+$ split_adif_by_station_callsign.py fd.adif
+[exit 1]
+--- stderr
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRA, QSO_DATE=20260703 TIME_ON=2359)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRB, QSO_DATE=20260704 TIME_ON=0000)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRC, QSO_DATE=20260705 TIME_ON=0600)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRD, QSO_DATE=20260705 TIME_ON=0601)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRE, QSO_DATE=20260731 TIME_ON=2359)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRF, QSO_DATE=20260801 TIME_ON=000000)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRG, QSO_DATE=20260802 TIME_ON=0600)
+[warn] STATION_CALLSIGNタグが無いレコードをスキップします (fd.adif, CALL=JA1QRH, QSO_DATE=20260802 TIME_ON=0601)
+[error] 出力対象のレコードがありません(全レコードでSTATION_CALLSIGNが空でした)
+

@@ -1,0 +1,5 @@
+$ find_non_ja_calls.py --test
+[exit 0]
+--- stdout
+自己検証テスト: 全32件 成功
+
